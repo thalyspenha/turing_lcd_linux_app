@@ -231,3 +231,7 @@ Veja o [fluxo de verificação](docs/fluxo.md) para formatação, Clippy e teste
 - `gui/src/session.rs` guarda o envio e as preferências entre janelas. `gui/src/tray.rs` é o ícone da bandeja, e `gui/src/instance.rs` garante uma instância só.
 
 O protocolo segue os arquivos `library/lcd/lcd_comm_rev_a.py` e `library/lcd/lcd_comm.py` do projeto local turing-smart-screen-python. A versão inicial assume 3,5″ e não envia reset nem consulta o tamanho. Outros modelos podem compartilhar o ID USB. Os testes usam um pseudoterminal Linux e dispensam a tela.
+
+## Licença
+
+Este programa é software livre, distribuído sob a [GNU General Public License](LICENSE), versão 3 ou, a seu critério, qualquer versão posterior. Ele é oferecido sem nenhuma garantia.
