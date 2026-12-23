@@ -1,0 +1,92 @@
+#!/bin/sh
+# Instala o Turing para o usuário atual em qualquer distro com launcher freedesktop.
+# Uso: ./bin/install [--no-build] [--udev]
+set -eu
+cd "$(dirname "$0")/.."
+
+build=yes
+udev=no
+for option in "$@"; do
+    case "$option" in
+        --no-build) build=no ;;
+        --udev) udev=yes ;;
+        -h | --help)
+            echo "Uso: ./bin/install [--no-build] [--udev]"
+            echo "  --no-build  usa os executáveis já compilados em target/release"
+            echo "  --udev      instala a regra udev da tela (pede senha de administrador)"
+            exit 0
+            ;;
+        *)
+            echo "Opção desconhecida: $option" >&2
+            exit 2
+            ;;
+    esac
+done
+
+source_dir=${TURING_BUILD_DIR:-target/release}
+bin_dir=${PREFIX:-$HOME/.local}/bin
+data_dir=${XDG_DATA_HOME:-$HOME/.local/share}
+applications=$data_dir/applications
+icons=$data_dir/icons/hicolor/scalable/apps
+autostart=${XDG_CONFIG_HOME:-$HOME/.config}/autostart
+
+if [ "$build" = yes ]; then
+    ./bin/build
+fi
+for name in turing turing-gui; do
+    if [ ! -f "$source_dir/$name" ]; then
+        echo "Executável ausente: $source_dir/$name. Rode ./bin/build primeiro." >&2
+        exit 1
+    fi
+done
+
+case "$bin_dir" in
+    *[\\\"\`\$\|\&]*)
+        echo "O caminho $bin_dir tem caracteres que o atalho não aceita: \\ \" \` \$ | &" >&2
+        exit 1
+        ;;
+esac
+
+mkdir -p "$bin_dir" "$applications" "$icons"
+for name in turing turing-gui; do
+    # Copy beside the final name, then rename, so a running window keeps its file.
+    cp "$source_dir/$name" "$bin_dir/.$name.novo"
+    chmod 755 "$bin_dir/.$name.novo"
+    mv -f "$bin_dir/.$name.novo" "$bin_dir/$name"
+done
+cp packaging/turing.svg "$icons/turing.svg"
+
+# Launchers do not read the shell PATH, so Exec names the binary in full.
+# Quotes keep spaces working; the template's other lines are copied as is.
+sed -e "s|^Exec=.*|Exec=\"$bin_dir/turing-gui\"|" packaging/turing.desktop >"$applications/turing.desktop"
+
+# The session opens the same entry at login, so the app starts in the tray and sends to the LCD.
+# Turning it off in the desktop settings writes Hidden=true into this copy; keep that choice.
+if [ -f "$autostart/turing.desktop" ] && grep -q '^Hidden=true' "$autostart/turing.desktop"; then
+    autostart_note="Inicialização automática desligada nas configurações do desktop; mantida assim."
+else
+    mkdir -p "$autostart"
+    cp "$applications/turing.desktop" "$autostart/turing.desktop"
+    autostart_note="O Turing abre sozinho na bandeja ao entrar na sessão."
+fi
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q "$applications" || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1 && [ -f "$data_dir/icons/hicolor/index.theme" ]; then
+    gtk-update-icon-cache -q "$data_dir/icons/hicolor" || true
+fi
+
+echo "Turing instalado em $bin_dir."
+echo "Procure \"Turing\" no launcher do seu desktop."
+echo "$autostart_note"
+echo "Para ver os limites do Claude nos temas Ampulhetas e Cupom: \"$bin_dir/turing\" claude ativar"
+
+if [ "$udev" = yes ]; then
+    sudo install -m 644 packaging/70-turing.rules /etc/udev/rules.d/70-turing.rules
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --subsystem-match=tty
+    echo "Regra udev instalada. Reconecte a tela se a porta continuar sem permissão."
+else
+    echo "Se a porta da tela aparecer sem permissão, rode ./bin/install --no-build --udev."
+fi

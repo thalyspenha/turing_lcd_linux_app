@@ -1,0 +1,5 @@
+# Tela Turing de 3,5" (USB35INCHIPSV2): libera a porta serial para quem está
+# logado na sessão local, sem depender dos grupos uucp ou dialout.
+# Instale com: ./bin/install --udev
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="5722", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{serial}=="USB35INCHIPSV2", TAG+="uaccess"

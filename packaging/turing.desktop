@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Turing
+GenericName=Monitor da tela USB
+Comment=Prévia e envio do painel de sistema para a tela Turing de 3,5"
+Exec=turing-gui
+Icon=turing
+Terminal=false
+Categories=System;Monitor;
+Keywords=lcd;usb;monitor;painel;
+StartupWMClass=turing

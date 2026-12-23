@@ -1,0 +1,133 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Temas de tokens para o LCD</title>
+<meta name="claude:search" content="Cinco propostas visuais de tema para uma tela LCD pequena que mostra os limites de uso do Claude e do Codex: tanques, painel de carro, duelo em pixel, cupom fiscal e ampulhetas. Três botões trocam o nível de uso de exemplo.">
+<link href="https://fonts.googleapis.com/css2?family=Cantarell:wght@400;700&family=Noto+Sans+Mono:wght@500;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191715);--ink:light-dark(#161412,#f4f1ec);--soft:light-dark(#57514b,#b9b1a8);--line:light-dark(#161412,#f4f1ec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Cantarell,"Noto Sans",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:32px 16px 64px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}
+p{margin:0;max-width:62ch;color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 36px}
+button{font:700 16px Cantarell,sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--line);border-radius:4px;background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid #2f6bff;outline-offset:3px}
+#g{display:flex;flex-wrap:wrap;gap:44px 36px;align-items:flex-start}
+figure{margin:0;max-width:100%}
+canvas{display:block;max-width:100%;height:auto;border:10px solid #0c0c0d;border-radius:12px;box-sizing:content-box;max-width:calc(100% - 20px)}
+h2{font-size:22px;line-height:1.2;margin:14px 0 4px}
+figcaption p{font-size:15px}
+</style></head><body><main>
+<h1>Temas de tokens para o LCD</h1>
+<p>Cinco jeitos de ver quanto resta do Claude e do Codex. Os números são de exemplo. Troque o nível de uso para ver como cada tema reage.</p>
+<nav id="n"></nav><div id="g"></div></main>
+<script>{
+const T=Math.PI*2,F='Cantarell,"Noto Sans",sans-serif',M='"Noto Sans Mono",monospace',P='"Press Start 2P",monospace';
+const S={
+ 'Começo do dia':{clock:'09:10',a:[18,22,'14:00','sex 09:00','0,3 mi',312480],b:[9,15,'13:40','seg 08:12','0,1 mi',104220]},
+ 'Uso normal':{clock:'15:42',a:[68,41,'18:00','sex 09:00','2,2 mi',2220187],b:[57,38,'18:25','seg 08:12','1,1 mi',1104350]},
+ 'Quase no limite':{clock:'17:20',a:[94,83,'18:00','sex 09:00','4,8 mi',4812906],b:[88,71,'18:25','seg 08:12','2,9 mi',2930114]}};
+const N=['Claude','Codex'];
+const tx=(c,s,x,y,z,col,al='left',f=F,w=700)=>{c.font=`${w} ${z}px ${f}`;c.textAlign=al;c.fillStyle=col;c.fillText(s,x,y)};
+const box=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+const disc=(c,x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,T);c.fill()};
+const poly=(c,p,col)=>{c.fillStyle=col;c.beginPath();p.forEach(q=>c.lineTo(...q));c.closePath();c.fill()};
+
+function tanques(c,d){
+ [[d.a,'#33110d','#d2502b','#e9784f'],[d.b,'#04282d','#0d8280','#27a8a0']].forEach(([v,dark,liq,back],i)=>{
+  const x=i*160,left=100-v[0],low=left<=10;if(low){liq='#c3132f';back='#ea4a5c'}
+  c.save();c.beginPath();c.rect(x,0,160,480);c.clip();box(c,x,0,160,480,dark);
+  const top=470-left/100*400;
+  const wave=(col,o,a)=>{c.fillStyle=col;c.beginPath();c.moveTo(x,480);for(let k=0;k<=160;k+=4)c.lineTo(x+k,top+o+Math.sin(k/160*T+a)*6);c.lineTo(x+160,480);c.fill()};
+  wave(back,-7,2+i);wave(liq,0,i*2);
+  c.globalAlpha=.3;[[22,60,5],[40,120,3],[136,90,6],[120,170,3],[28,210,4],[142,250,4],[60,300,3]].forEach(b=>{const y=top+b[1];if(y<472){c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(x+b[0],y,b[2],0,T);c.stroke()}});
+  c.globalAlpha=.55;for(let k=0;k<=10;k++)box(c,i?308:0,70+k*40,k%5?7:12,2,'#fff');c.globalAlpha=1;
+  tx(c,N[i],x+80,108,25,'#fff','center');
+  tx(c,left+'%',x+80,228,60,'#fff','center');
+  tx(c,'restam nas 5 h',x+80,252,16,'#fff','center');
+  tx(c,'volta '+v[2],x+80,276,16,'#fff','center');
+  c.globalAlpha=.42;box(c,x+18,372,124,86,'#000');c.globalAlpha=1;
+  tx(c,'Semana',x+27,393,15,'#fff');tx(c,100-v[1]+'%',x+133,393,16,'#fff','right');
+  box(c,x+27,402,106,8,'#ffffff44');box(c,x+27,402,106*(100-v[1])/100,8,'#fff');
+  tx(c,'Hoje',x+27,442,15,'#fff');tx(c,v[4],x+133,442,16,'#fff','right');c.restore()});
+ box(c,0,0,320,62,'#f6efe4');tx(c,d.clock,16,46,42,'#1c1210');tx(c,'22 dez',304,43,20,'#1c1210','right');
+ box(c,158,62,4,418,'#f6efe4');
+}
+function carro(c,d){
+ let g=c.createLinearGradient(0,0,0,320);g.addColorStop(0,'#1d5a45');g.addColorStop(.6,'#103a2d');g.addColorStop(1,'#08231b');c.fillStyle=g;c.fillRect(0,0,480,320);
+ [[d.a,122],[d.b,358]].forEach(([v,x],i)=>{const y=128,r=112;
+  g=c.createLinearGradient(x-r,y-r,x+r,y+r);['#fff','#8b9492','#eef2f0','#59625f','#cfd6d3'].forEach((k,j)=>g.addColorStop(j/4,k));disc(c,x,y,r,g);disc(c,x,y,r-8,'#1b1a17');disc(c,x,y,r-10,'#f3e9d0');
+  const an=p=>(.75+p/100*1.5)*Math.PI;
+  c.lineWidth=9;c.strokeStyle='#cf2a1e';c.beginPath();c.arc(x,y,r-17,an(90),an(100));c.stroke();
+  c.strokeStyle='#e0a02a';c.beginPath();c.arc(x,y,r-17,an(70),an(90));c.stroke();
+  for(let p=0;p<=100;p+=5){const a=an(p),big=p%20==0,q=r-12,w=q-(big?16:9);c.strokeStyle='#1b1a17';c.lineWidth=big?3:1.5;c.beginPath();c.moveTo(x+Math.cos(a)*q,y+Math.sin(a)*q);c.lineTo(x+Math.cos(a)*w,y+Math.sin(a)*w);c.stroke();if(big)tx(c,p,x+Math.cos(a)*(r-41),y+Math.sin(a)*(r-41)+3,14,'#1b1a17','center')}
+  tx(c,N[i],x,y-24,18,'#1b1a17','center');
+  tx(c,v[0]+'%',x,y+66,25,'#1b1a17','center');tx(c,'usado em 5 h',x,y+83,13,'#1b1a17','center');
+  const a=an(v[0]),n=a+Math.PI/2;c.shadowColor='#0007';c.shadowBlur=5;c.shadowOffsetY=3;
+  poly(c,[[x+Math.cos(n)*4-Math.cos(a)*20,y+Math.sin(n)*4-Math.sin(a)*20],[x+Math.cos(a)*(r-24),y+Math.sin(a)*(r-24)],[x-Math.cos(n)*4-Math.cos(a)*20,y-Math.sin(n)*4-Math.sin(a)*20]],'#cf2a1e');
+  disc(c,x,y,12,'#26231f');c.shadowColor='transparent';disc(c,x-3,y-3,4,'#8b857b');
+  const bx=x-108;tx(c,'Semana',bx,268,15,'#f3e9d0');for(let k=0;k<10;k++)box(c,bx+70+k*10,256,8,14,k*10<v[1]?(v[1]>=90?'#ef4b3e':v[1]>=70?'#eeb03a':'#f3e9d0'):'#ffffff22');tx(c,v[1]+'%',bx+216,268,16,'#f3e9d0','right');
+  tx(c,'Volta '+v[2],bx,300,15,'#f3e9d0');
+  const s=String(v[5]).padStart(7,'0');[...s].forEach((k,j)=>{box(c,bx+112+j*15,284,14,21,j%2?'#1b1a17':'#26241f');tx(c,k,bx+119+j*15,300,15,'#fff','center',M,800)})});
+ c.shadowColor='transparent';box(c,205,4,70,28,'#1b1a17');tx(c,d.clock,240,25,21,'#f3e9d0','center');
+}
+const A=['...oooooooo...','..oooooooooo..','.wwwwwwwwwwwwr','.oooooooooooorr','.ooookkoookko.','.ooookkoookko.','.oooooooooooo.','..oooookkkoo..','oo.oooooooo.ooo','ooooDDDDDDooooo','.oooDDDDDDoo...','...oooooooo...','...ooo..ooo...','..ooo....ooo..','..ooo....ooo..','.oooo....oooo.'];
+const B=['......y.......','......b.......','..bbbbbbbbbb..','..bkkkkkkkkb..','..bkckkkkkkb..','..bkkckkkkkb..','..bkckkccckb..','..bkkkkkkkkb..','..bbbbbbbbbb..','.....eeee.....','bb.bbbbbbbb.bb','bbbbbeyyebbbbb','bb.bbbbbbbb.bb','...bbb..bbb...','...ee....ee...','..bbbb..bbbb..'];
+const C={o:'#ff7a45',w:'#fff',r:'#e8e8ff',k:'#1a1030',D:'#c94a26',b:'#dfe7f5',c:'#4dffc3',e:'#7d8bb0',y:'#ffd84a'};
+const spr=(c,m,x,y,s,f)=>m.forEach((l,j)=>[...l].forEach((k,i)=>{if(C[k])box(c,f?x+(14-i)*s:x+i*s,y+j*s,s,s,C[k])}));
+function duelo(c,d){
+ ['#241052','#3b1768','#65207a','#99307d','#d14b72','#f47a62','#ffb35c'].forEach((k,i)=>box(c,0,i*30,480,30,k));
+ for(let y=-52;y<=52;y+=4){const w=Math.round(Math.sqrt(2800-y*y)/4)*4||0;if(y<14||y%12)box(c,240-w,170+y,w*2,4,'#ffe58a')}
+ [[0,60],[36,84],[84,48],[120,96],[172,40],[210,56],[262,44],[300,88],[352,60],[392,104],[440,70]].forEach(([x,h],i)=>{box(c,x,216-h,44,h,'#2b1257');for(let y=222-h;y<210;y+=12)for(let k=6;k<38;k+=10)if((x+y+k*3)%7<3)box(c,x+k,y,4,4,'#ffb35c')});
+ box(c,0,216,480,104,'#1a0c3a');box(c,0,216,480,6,'#ff5f8f');for(let i=-6;i<=6;i++)poly(c,[[240+i*36,222],[242+i*36,222],[244+i*90,250],[240+i*90,250]],'#4b2590');
+ [[d.a,16,0],[d.b,274,1]].forEach(([v,x,i])=>{const L=100-v[0],K=100-v[1];
+  box(c,x-4,30,198,26,'#fff');box(c,x,34,190,18,'#8b1033');const w=Math.round(190*L/100);box(c,i?x:x+190-w,34,w,18,L<=10?'#ff3d3d':L<=30?'#ffb020':'#ffe24a');
+  tx(c,L+'%',i?x+184:x+6,50,14,L>85||0?'#1a0c3a':'#fff',i?'right':'left',P,400);
+  box(c,x-4,60,198,12,'#fff');box(c,x-1,63,192,6,'#33205e');const q=Math.round(192*K/100);box(c,i?x-1:x+191-q,63,q,6,'#38c9ff');
+  tx(c,N[i].toUpperCase(),i?x+194:x-4,22,14,'#fff',i?'right':'left',P,400);
+  tx(c,'SEMANA '+K+'%',i?x+194:x-4,90,10,'#fff',i?'right':'left',P,400);
+  spr(c,i?B:A,i?308:82,134+(i?0:0),6,i);
+  const p=i?256:12;tx(c,'HOJE '+v[4].toUpperCase(),p,276,12,'#fff','left',P,400);tx(c,'VOLTA '+v[2],p,302,12,'#ffe24a','left',P,400);
+  if(L<=12){box(c,i?300:66,104,126,20,'#ff3d3d');tx(c,'NO FIM!',i?363:129,120,13,'#fff','center',P,400)}});
+ tx(c,'VS',240,50,14,'#fff','center',P,400);box(c,194,102,92,28,'#1a0c3a');tx(c,d.clock,240,125,16,'#fff','center',P,400);
+}
+function cupom(c,d){
+ box(c,0,0,320,480,'#2148d8');c.fillStyle='#1a3bb8';for(let y=-320;y<480;y+=32)poly(c,[[0,y],[320,y+320],[320,y+336],[0,y+16]],'#1c3fc4');
+ c.shadowColor='#0008';c.shadowBlur=10;c.shadowOffsetY=4;const p=[[14,0],[306,0],[306,462]];for(let x=306,k=0;x>=14;x-=7.3,k++)p.push([x,k%2?470:460]);p.push([14,462]);poly(c,p,'#fffdf7');c.shadowColor='transparent';
+ const K='#191919',m=(s,x,y,z,a,w=800,k=K)=>tx(c,s,x,y,z,k,a,M,w),dash=y=>{for(let x=26;x<294;x+=8)box(c,x,y,5,2,K)};
+ m('CUPOM DE TOKENS',160,30,20,'center');m('22/12/2026',26,53,15,'left',500);m(d.clock,294,53,17,'right');dash(63);
+ [d.a,d.b].forEach((v,i)=>{const y=i*146;m(N[i].toUpperCase(),26,90+y,21,'left');m(v[5].toLocaleString('pt-BR'),294,90+y,18,'right');
+  [[v[0],'5 HORAS',v[2]],[v[1],'SEMANA',v[3]]].forEach(([u,l,r],j)=>{const t=y+j*52;m(l,26,115+t,16,'left');m(u+'%',294,115+t,19,'right');for(let k=0;k<33;k++)box(c,122+k*3.4,103+t,k*3.03<u?2.6:1,12,u>=90?'#d3152f':K);m('volta '+r,26,134+t,14,'left',500)});dash(202+y)});
+ m('TOTAL',26,382,22,'left');m((d.a[5]+d.b[5]).toLocaleString('pt-BR'),294,382,22,'right');
+ let x=26,s=7;while(x<292){s=(s*31+11)%97;const w=1+s%4;box(c,x,398,w,48,K);x+=w+1+s%3}
+ const u=Math.max(d.a[0],d.b[0]),[t,k]=u>=90?['NO FIM','#d3152f']:u>=70?['ATENÇÃO','#c46a00']:['TEM SALDO','#0c8a4b'];
+ c.save();c.translate(214,424);c.rotate(-.12);c.globalAlpha=.94;box(c,-72,-19,144,38,'#fffdf7');c.globalAlpha=1;c.strokeStyle=k;c.lineWidth=3;c.strokeRect(-72,-19,144,38);tx(c,t,0,8,22,k,'center',M,800);c.restore();
+}
+function areia(c,d){
+ let g=c.createLinearGradient(0,0,0,480);g.addColorStop(0,'#2a1a4a');g.addColorStop(.5,'#7c3560');g.addColorStop(.8,'#e0805a');c.fillStyle=g;c.fillRect(0,0,320,480);
+ for(let i=0;i<40;i++){c.globalAlpha=.3+i%5*.14;box(c,(i*97)%320,(i*53)%210,i%4?1.5:2.5,i%4?1.5:2.5,'#fff')}c.globalAlpha=1;
+ const dune=(y,a,f,k)=>{c.fillStyle=k;c.beginPath();c.moveTo(0,480);for(let x=0;x<=320;x+=4)c.lineTo(x,y+Math.sin(x/f)*a);c.lineTo(320,480);c.fill()};dune(338,16,52,'#a34a50');dune(372,12,-40,'#6b2c4a');dune(400,6,70,'#2f1636');
+ tx(c,d.clock,16,48,42,'#fff');tx(c,'22 dez',304,46,20,'#fff','right');
+ [[d.a,80,'#ff9a4d','#ffc58a'],[d.b,240,'#3fd0c9','#a0f0ea']].forEach(([v,x,k,h],i)=>{const L=(100-v[0])/100,y0=112,y1=332,ym=222,W=56;if(L<=.1){k='#ff4d5e';h='#ff9aa4'}
+  tx(c,N[i],x,86,23,'#fff','center');
+  const glass=()=>{c.beginPath();c.moveTo(x-W,y0);c.bezierCurveTo(x-W,ym-40,x-6,ym-22,x-4,ym);c.bezierCurveTo(x-6,ym+22,x-W,ym+40,x-W,y1);c.lineTo(x+W,y1);c.bezierCurveTo(x+W,ym+40,x+6,ym+22,x+4,ym);c.bezierCurveTo(x+6,ym-22,x+W,ym-40,x+W,y0);c.closePath()};
+  glass();c.fillStyle='#ffffff26';c.fill();c.save();glass();c.clip();
+  const t=ym-Math.pow(L,.75)*100;c.fillStyle=k;c.beginPath();c.moveTo(x-60,t-3);c.quadraticCurveTo(x,t+10,x+60,t-3);c.lineTo(x+60,ym);c.lineTo(x-60,ym);c.fill();
+  box(c,x-1.5,ym-4,3,y1-ym,k);const b=y1-Math.pow(1-L,.75)*84;c.beginPath();c.moveTo(x-60,Math.min(y1,b+26));c.quadraticCurveTo(x-14,b+4,x,b);c.quadraticCurveTo(x+14,b+4,x+60,Math.min(y1,b+26));c.lineTo(x+60,y1);c.lineTo(x-60,y1);c.fill();c.restore();
+  glass();c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke();c.globalAlpha=.6;c.lineWidth=4;c.lineCap='round';c.beginPath();c.moveTo(x-W+10,y0+12);c.quadraticCurveTo(x-W+12,y0+40,x-W+22,y0+56);c.stroke();c.globalAlpha=1;
+  [y0-10,y1].forEach(y=>{c.fillStyle='#f2d7a6';c.beginPath();c.roundRect(x-64,y,128,10,4);c.fill();box(c,x-60,y+6,120,3,'#b9854d')});
+  tx(c,100-v[0]+'%',x,378,38,'#fff','center');tx(c,'volta '+v[2],x,399,16,'#fff','center');
+  const R=17,mx=x-46,my=436,q=(100-v[1])/100;disc(c,mx,my,R,'#5b3a68');c.save();c.beginPath();c.arc(mx,my,R,0,T);c.clip();box(c,mx-R,my+R-2*R*q,2*R,2*R*q,'#ffeec2');c.restore();
+  tx(c,100-v[1]+'% semana',x-22,433,15,'#fff');tx(c,v[4]+' hoje',x-22,453,15,h)});
+}
+const L=[['Duelo',480,320,duelo,'Cada um tem uma barra de vida, que cai conforme você gasta. A barra azul é a semana.'],['Painel de carro',480,320,carro,'O ponteiro sobe até a faixa vermelha. O hodômetro conta os tokens de hoje.'],['Tanques',320,480,tanques,'O líquido é o que resta das 5 horas. É o mais fácil de ler de longe.'],['Ampulhetas',320,480,areia,'A areia de cima é o que resta das 5 horas. A lua cheia é a semana inteira.'],['Cupom',320,480,cupom,'Seu gasto como compra de mercado, com total e carimbo de saldo. É o que traz mais números.']];
+const G=document.getElementById('g'),V=document.getElementById('n');let now='Uso normal';
+G.innerHTML=L.map(([n,w,h,,t])=>`<figure style="width:${w+20}px"><canvas width="${w*2}" height="${h*2}" style="width:${w}px" role="img" aria-label="Tema ${n}"></canvas><figcaption><h2>${n}</h2><p>${t}</p></figcaption></figure>`).join('');
+V.innerHTML=Object.keys(S).map(k=>`<button>${k}</button>`).join('');
+const draw=()=>{[...V.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===now));[...G.querySelectorAll('canvas')].forEach((e,i)=>{const c=e.getContext('2d');c.setTransform(2,0,0,2,0,0);c.save();L[i][3](c,S[now]);c.restore()})};
+V.onclick=e=>{if(e.target.tagName==='BUTTON'){now=e.target.textContent;draw()}};
+if(location.hash==='#limite')now='Quase no limite';
+draw();Promise.all(['700 20px Cantarell','800 20px "Noto Sans Mono"','500 20px "Noto Sans Mono"','400 20px "Press Start 2P"'].map(f=>document.fonts.load(f))).then(draw,draw);
+}</script></body></html>

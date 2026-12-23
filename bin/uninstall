@@ -1,0 +1,40 @@
+#!/bin/sh
+# Remove o que ./bin/install colocou na pasta do usuário. As preferências em
+# ~/.config/turing são mantidas.
+# Uso: ./bin/uninstall [--udev]
+set -eu
+cd "$(dirname "$0")/.."
+
+udev=no
+for option in "$@"; do
+    case "$option" in
+        --udev) udev=yes ;;
+        -h | --help)
+            echo "Uso: ./bin/uninstall [--udev]"
+            echo "  --udev  remove também a regra udev (pede senha de administrador)"
+            exit 0
+            ;;
+        *)
+            echo "Opção desconhecida: $option" >&2
+            exit 2
+            ;;
+    esac
+done
+
+bin_dir=${PREFIX:-$HOME/.local}/bin
+data_dir=${XDG_DATA_HOME:-$HOME/.local/share}
+
+rm -f "$bin_dir/turing" "$bin_dir/turing-gui" \
+    "$data_dir/applications/turing.desktop" \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/turing.desktop" \
+    "$data_dir/icons/hicolor/scalable/apps/turing.svg"
+if command -v update-desktop-database >/dev/null 2>&1 && [ -d "$data_dir/applications" ]; then
+    update-desktop-database -q "$data_dir/applications" || true
+fi
+echo "Turing removido. As preferências em ~/.config/turing foram mantidas."
+
+if [ "$udev" = yes ] && [ -e /etc/udev/rules.d/70-turing.rules ]; then
+    sudo rm -f /etc/udev/rules.d/70-turing.rules
+    sudo udevadm control --reload-rules
+    echo "Regra udev removida."
+fi
