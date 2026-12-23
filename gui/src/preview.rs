@@ -28,7 +28,7 @@ const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Themes that fill the LCD with a panel without sprite animation.
 pub const PANELS: [Theme; 7] = [
-    Theme::Omarchy,
+    Theme::System,
     Theme::Terminal,
     Theme::Batman,
     Theme::Ampulhetas,
@@ -1252,7 +1252,7 @@ pub(crate) mod tests {
         use std::io::Read;
         let (mut master, path) = simulated_port();
         let mut preview = Preview::spawn(move |percent| display::open_at(&path, percent));
-        assert_eq!(preview.settings().theme, Theme::Omarchy);
+        assert_eq!(preview.settings().theme, Theme::System);
         // A long pause shows the new theme does not wait for the next scheduled frame.
         preview.set_interval(3600);
         preview.toggle();
@@ -1717,7 +1717,7 @@ pub(crate) mod tests {
     #[test]
     fn panels_tick_every_second_and_send_only_what_changed() {
         // Themes without seconds on the clock have nothing to send every second.
-        for theme in [Theme::Omarchy, Theme::Terminal, Theme::Batman] {
+        for theme in [Theme::System, Theme::Terminal, Theme::Batman] {
             let (mut master, path) = simulated_port();
             let settings = Settings {
                 theme,
@@ -1898,13 +1898,13 @@ pub(crate) mod tests {
         assert!(preview.theme_rejected);
         // A late answer does not undo a newer choice.
         preview.set_theme(Theme::Sprite);
-        preview.set_theme(Theme::Omarchy);
+        preview.set_theme(Theme::System);
         let late = preview
             .theme_rejections
             .recv_timeout(Duration::from_secs(3))
             .unwrap();
         preview.reject_theme(late);
-        assert_eq!(preview.settings().theme, Theme::Omarchy);
+        assert_eq!(preview.settings().theme, Theme::System);
         assert_eq!(preview.notice, None);
     }
 

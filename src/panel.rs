@@ -78,7 +78,7 @@ fn metrics(stats: &Stats, palette: &Palette) -> Result<ImageSurface, cairo::Erro
     ctx.select_font_face("monospace", FontSlant::Normal, FontWeight::Bold);
     color(bg, 1.);
     ctx.paint()?;
-    label(20., 33., 16., accent, ">_ OMARCHY", false)?;
+    label(20., 33., 16., accent, ">_ LINUX", false)?;
     label(300., 33., 15., fg, &stats.uptime, true)?;
     label(18., 103., 58., fg, &stats.clock, false)?;
     for (i, (name, value, detail, c)) in [

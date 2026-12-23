@@ -557,7 +557,7 @@ fn card(ui: &Ui, area: Rect, response: &Response, selected: bool) {
 
 fn description(theme: Theme) -> &'static str {
     match theme {
-        Theme::Omarchy => "Relógio e métricas nas cores do desktop.",
+        Theme::System => "Relógio e métricas no visual padrão.",
         Theme::Terminal => "Relógio e métricas em verde, como num terminal.",
         Theme::Sprite => "Personagem na selva que reage ao uso da CPU.",
         Theme::Batman => "Métricas em Gotham. Gire a tela 90° para a esquerda.",
@@ -1163,7 +1163,7 @@ mod tests {
     #[test]
     fn tabs_switch_the_content_and_nothing_else() {
         let marks = [
-            (Tab::Themes, "Omarchy"),
+            (Tab::Themes, "Sistema"),
             (Tab::Picture, "Escolher imagem…"),
             (Tab::Adjustments, "Brilho"),
         ];
@@ -1215,7 +1215,7 @@ mod tests {
                         let ratio = native[0] as f32 / native[1] as f32;
                         assert!((preview.aspect_ratio() - ratio).abs() < 0.01, "{size:?}");
                         assert!(preview.width() >= 80., "{size:?} {preview:?}");
-                        assert!(says(&output, "Tema Omarchy"));
+                        assert!(says(&output, "Tema Sistema"));
                         assert!(says(&output, "Prévia ao vivo"));
                         assert!(says(&output, "USB · Porta presente"));
                         if let Some(notice) = notice {

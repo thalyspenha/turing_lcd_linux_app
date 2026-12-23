@@ -118,7 +118,7 @@ fn preview(args: &[String]) -> Result<()> {
             _ => break,
         }
     }
-    let usage = "Use turing preview [--theme omarchy|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [arquivo.png]";
+    let usage = "Use turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [arquivo.png]";
     let path = match rest {
         _ if theme.is_some() && image.is_some() => {
             return Err(format!("Escolha --image ou --theme, não os dois. {usage}").into());
@@ -359,17 +359,17 @@ fn run() -> Result<()> {
         "help" | "--help" | "-h" => println!(
             "turing gui                     Abre a janela do Turing
 turing detect                  Identifica a tela sem abrir a porta
-turing preview [--theme omarchy|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [arquivo.png]
+turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [arquivo.png]
                                Cria uma prévia
-turing once [--theme omarchy|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [--brightness N]
+turing once [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [--brightness N]
                                Envia um painel, ou só a imagem, com brilho de 0 a 100% (padrão 20%)
-turing run [--theme omarchy|terminal|sprite|batman|ampulhetas|cupom|cassete|planta] [--brightness N] [--interval S]
+turing run [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta] [--brightness N] [--interval S]
                                Atualiza até Ctrl+C com brilho de 0 a 100% (padrão 20%)
                                Uma atualização a cada S segundos (inteiro positivo, padrão 1)
 turing off                     Desliga a tela
 turing claude ativar|desativar Mostra ou não os limites do Claude, pela barra de status do Claude Code
 
-Tema padrão para preview, once e run: omarchy
+Tema padrão para preview, once e run: sistema
 O tema sprite lê o personagem em ~/.config/turing/sprites. Com run, ele reage à CPU,
 e --interval vale só para os números.
 Os temas ampulhetas e cupom mostram os limites do Claude e do Codex, pelos registros deste PC:\num quanto resta, o outro quanto foi usado.
@@ -402,10 +402,10 @@ A imagem (PNG ou JPG) ocupa a tela inteira, centralizada e cortada, sem métrica
 #[test]
 fn display_theme_options() -> Result<()> {
     for command in ["once", "run"] {
-        assert_eq!(parse_options(command, &[])?.theme, Theme::Omarchy);
-        let explicit = ["--theme".into(), "omarchy".into()];
-        assert_eq!(parse_options(command, &explicit)?.theme, Theme::Omarchy);
-        for args in ["--theme", "--theme xyz", "--theme terminal --theme omarchy"] {
+        assert_eq!(parse_options(command, &[])?.theme, Theme::System);
+        let explicit = ["--theme".into(), "sistema".into()];
+        assert_eq!(parse_options(command, &explicit)?.theme, Theme::System);
+        for args in ["--theme", "--theme xyz", "--theme terminal --theme sistema"] {
             let options: Vec<_> = args.split_whitespace().map(String::from).collect();
             assert!(parse_options(command, &options).is_err());
         }

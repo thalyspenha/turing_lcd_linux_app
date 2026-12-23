@@ -6,7 +6,7 @@ use std::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Theme {
     #[default]
-    Omarchy,
+    System,
     Terminal,
     Sprite,
     Batman,
@@ -21,7 +21,8 @@ impl std::str::FromStr for Theme {
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
-            "omarchy" => Ok(Self::Omarchy),
+            // "omarchy" is the old name, still found in saved preferences and scripts.
+            "sistema" | "omarchy" => Ok(Self::System),
             "terminal" => Ok(Self::Terminal),
             "batman" => Ok(Self::Batman),
             "sprite" => Ok(Self::Sprite),
@@ -30,7 +31,7 @@ impl std::str::FromStr for Theme {
             "cassete" => Ok(Self::Cassete),
             "planta" => Ok(Self::Planta),
             _ => Err(format!(
-                "Tema desconhecido: {name}. Use omarchy, terminal, sprite, batman, ampulhetas, cupom, cassete ou planta."
+                "Tema desconhecido: {name}. Use sistema, terminal, sprite, batman, ampulhetas, cupom, cassete ou planta."
             )),
         }
     }
@@ -39,7 +40,7 @@ impl std::str::FromStr for Theme {
 impl Theme {
     /// Every theme in the order the window shows them.
     pub const ALL: [Self; 8] = [
-        Self::Omarchy,
+        Self::System,
         Self::Terminal,
         Self::Sprite,
         Self::Batman,
@@ -51,7 +52,7 @@ impl Theme {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Omarchy => "Omarchy",
+            Self::System => "Sistema",
             Self::Terminal => "Terminal",
             Self::Sprite => "Sprite",
             Self::Batman => "Batman",
@@ -74,8 +75,8 @@ impl Theme {
 
     pub fn palette(self) -> Palette {
         match self {
-            // The ones after Omarchy have their own colors and only borrow this one as a filler.
-            Self::Omarchy
+            // The ones after System have their own colors and only borrow this one as a filler.
+            Self::System
             | Self::Sprite
             | Self::Ampulhetas
             | Self::Cupom
@@ -172,6 +173,13 @@ mod tests {
             assert_eq!(theme.name().to_lowercase().parse::<Theme>(), Ok(theme));
         }
         assert_ne!(Theme::ALL[0], Theme::ALL[1]);
+    }
+
+    #[test]
+    fn default_theme_is_sistema_and_the_old_name_still_works() {
+        assert_eq!(Theme::default().name(), "Sistema");
+        assert_eq!("sistema".parse(), Ok(Theme::default()));
+        assert_eq!("omarchy".parse(), Ok(Theme::default()));
     }
 
     fn load_theme(contents: &str) -> Palette {

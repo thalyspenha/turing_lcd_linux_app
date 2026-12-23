@@ -425,7 +425,7 @@ mod tests {
             gpu_temp: String::new(),
         };
         for theme in [
-            Theme::Omarchy,
+            Theme::System,
             Theme::Terminal,
             Theme::Batman,
             Theme::Cassete,

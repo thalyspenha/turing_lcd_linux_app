@@ -1,4 +1,4 @@
-# Turing para Omarchy
+# Turing para Linux
 
 **Comece pelo [ponto de retomada](docs/tarefas.md#retomada)**. Ele reúne o último resultado, a próxima tarefa, o estado da aprovação e as verificações pendentes. Mantenha o progresso somente ali e na fila do mesmo arquivo.
 

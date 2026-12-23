@@ -42,7 +42,13 @@ fn preview_theme_selection() -> Result<(), Box<dyn std::error::Error>> {
             "teste.png",
             0x031108,
         ),
-        (vec!["--theme", "omarchy"], "preview.png", 0x123456),
+        (vec!["--theme", "sistema"], "preview.png", 0x123456),
+        // The name this theme had before still works.
+        (
+            vec!["--theme", "omarchy", "antigo.png"],
+            "antigo.png",
+            0x123456,
+        ),
     ] {
         let result = Command::new(env!("CARGO_BIN_EXE_turing"))
             .current_dir(dir.path())

@@ -1,4 +1,4 @@
-# Turing para Omarchy
+# Turing para Linux
 
 Painel em Rust para a Turing Smart Screen de 3,5″ Rev. A nos modos vertical (320 × 480) e horizontal (480 × 320). A janela em egui e a CLI compartilham a coleta de métricas e o desenho do painel.
 
@@ -21,13 +21,13 @@ Abra o [ponto de retomada](docs/tarefas.md#retomada) para conferir onde paramos.
 
 ## Instalar em qualquer distro
 
-A instalação fica na pasta do usuário e funciona em qualquer desktop que siga o padrão freedesktop, como GNOME, KDE e Omarchy. O script compila na própria máquina, porque um executável compilado em outra distro pode exigir uma glibc mais nova que a disponível.
+A instalação fica na pasta do usuário e funciona em qualquer desktop que siga o padrão freedesktop, como GNOME e KDE Plasma. O script compila na própria máquina, porque um executável compilado em outra distro pode exigir uma glibc mais nova que a disponível.
 
 1. Instale o Rust estável com Cargo, por exemplo pelo [rustup](https://rustup.rs), e as dependências de compilação do Cairo:
 
    | Distro | Comando |
    | --- | --- |
-   | Arch e Omarchy | `sudo pacman -S --needed cairo pkgconf` |
+   | Arch e derivadas | `sudo pacman -S --needed cairo pkgconf` |
    | Debian e Ubuntu | `sudo apt install libcairo2-dev pkg-config` |
    | Fedora | `sudo dnf install cairo-devel pkgconf-pkg-config` |
 
@@ -49,17 +49,17 @@ Para gerar o arquivo, rode `./bin/appimage`. O script precisa de Docker e, na pr
 
 ## Janela gráfica
 
-Para compilar a CLI e a janela egui na raiz do projeto, use Rust estável com Cargo e acesso ao crates.io na primeira compilação. No terminal do Omarchy, execute o comando abaixo.
+Para compilar a CLI e a janela egui na raiz do projeto, use Rust estável com Cargo e acesso ao crates.io na primeira compilação. No terminal, execute o comando abaixo.
 
 ```sh
 ./bin/build && ./target/release/turing gui
 ```
 
-A janela foi projetada para funcionar sem USB. Redimensione a janela e use **Q** ou **Fechar** para escondê-la na bandeja. **Q** não fecha a janela enquanto você digita a pausa. O fundo, o texto, o ícone e o botão acompanham as cores do Omarchy enquanto a janela está aberta. Se o arquivo de cores estiver ausente, a janela usa uma paleta escura padrão. A prévia ao vivo mostra o painel na orientação do tema com atualização a cada segundo e preserva a proporção ao redimensionar a janela. A janela começa em modo de prévia, sem reservar a porta USB.
+A janela foi projetada para funcionar sem USB. Redimensione a janela e use **Q** ou **Fechar** para escondê-la na bandeja. **Q** não fecha a janela enquanto você digita a pausa. O fundo, o texto, o ícone e o botão usam uma paleta escura padrão. Se o sistema tiver o arquivo de cores do Omarchy, a janela acompanha essas cores enquanto está aberta. A prévia ao vivo mostra o painel na orientação do tema com atualização a cada segundo e preserva a proporção ao redimensionar a janela. A janela começa em modo de prévia, sem reservar a porta USB.
 
 ### Bandeja do sistema
 
-Aberto sem argumentos, como faz o launcher, o `turing-gui` fica só na bandeja do sistema e começa a enviar ao LCD com o tema, o brilho e a pausa salvos. A bandeja é a área de ícones do painel do KDE ou a bandeja da Waybar no Omarchy, que usam o mesmo padrão freedesktop (StatusNotifierItem).
+Aberto sem argumentos, como faz o launcher, o `turing-gui` fica só na bandeja do sistema e começa a enviar ao LCD com o tema, o brilho e a pausa salvos. A bandeja é a área de ícones do painel do KDE ou a bandeja da Waybar, por exemplo, que usam o mesmo padrão freedesktop (StatusNotifierItem). O GNOME não mostra esses ícones por conta própria: instale uma extensão como a [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/) ou abra a janela com `turing-gui --janela`.
 
 - Clique no ícone, ou em **Abrir** no menu dele, para mostrar a janela.
 - O **X**, **Fechar** e **Q** escondem a janela e voltam para a bandeja. O envio ao LCD continua.
@@ -84,7 +84,7 @@ Se a porta estiver ocupada, a prévia continua funcionando. Passe o mouse sobre 
 
 ### Tema do painel
 
-A aba **Temas** mostra um cartão para cada tema: **Omarchy**, **Terminal**, **Sprite**, **Batman**, **Ampulhetas**, **Cupom**, **Cassete** e **Planta**. As miniaturas usam a mesma leitura de métricas. Clique em um cartão para escolher o tema. O escolhido fica contornado pela cor de destaque. Quando não há espaço para tudo, as descrições só aparecem ao passar o mouse.
+A aba **Temas** mostra um cartão para cada tema: **Sistema**, **Terminal**, **Sprite**, **Batman**, **Ampulhetas**, **Cupom**, **Cassete** e **Planta**. As miniaturas usam a mesma leitura de métricas. Clique em um cartão para escolher o tema. O escolhido fica contornado pela cor de destaque. Quando não há espaço para tudo, as descrições só aparecem ao passar o mouse.
 
 O tema **Sprite** mostra um personagem numa clareira da selva, que fica parado, anda ou se enfurece conforme a CPU. CPU, GPU e RAM ficam no solo, cada uma com dez bananas, e cada banana vale 10%. As cores são próprias do tema. A prévia também anima, mesmo sem USB. Nesse tema, **Pausa** vale só para os números. Se os desenhos faltarem, a janela avisa e mantém o tema anterior. Veja [como trocar o personagem](#trocar-o-personagem-do-sprite).
 
@@ -102,7 +102,7 @@ O tema **Cupom** mostra os mesmos dados como uma nota de mercado, mas com o que 
 
 Os limites do Claude precisam ser ativados uma vez, com `~/.local/bin/turing claude ativar`. O comando acrescenta uma barra de status ao Claude Code, que mostra algo como `5 h 68% | semana 41%` e passa esses números ao Turing. Antes de mudar `~/.claude/settings.json`, ele guarda uma cópia em `settings.json.turing-backup`. Se você já usar outra barra de status, ele avisa e não muda nada. Para desfazer, use `turing claude desativar`.
 
-A aba **Imagem** troca o painel por uma foto sua. Clique em **Escolher imagem…** e selecione um PNG ou JPG. Depois de voltar a um tema, a foto continua guardada, e **Exibir imagem** a mostra de novo. A foto ocupa a tela inteira, centralizada e cortada, sem métricas. Com o envio ativo, ela é enviada uma vez e só volta a ser enviada quando você troca de imagem, por isso a **Pausa** fica desativada. Se o arquivo não puder ser aberto, aparece um aviso e a escolha anterior continua. O seletor usa o portal do sistema (`xdg-desktop-portal`). No X11, também é possível arrastar o arquivo para a janela. No Wayland, como no Omarchy, o arraste não funciona. A imagem escolhida volta na próxima vez que a janela abrir.
+A aba **Imagem** troca o painel por uma foto sua. Clique em **Escolher imagem…** e selecione um PNG ou JPG. Depois de voltar a um tema, a foto continua guardada, e **Exibir imagem** a mostra de novo. A foto ocupa a tela inteira, centralizada e cortada, sem métricas. Com o envio ativo, ela é enviada uma vez e só volta a ser enviada quando você troca de imagem, por isso a **Pausa** fica desativada. Se o arquivo não puder ser aberto, aparece um aviso e a escolha anterior continua. O seletor usa o portal do sistema (`xdg-desktop-portal`). No X11, também é possível arrastar o arquivo para a janela. No Wayland, o arraste não funciona. A imagem escolhida volta na próxima vez que a janela abrir.
 
 A prévia grande muda na hora. Durante o envio, o quadro atual termina com as cores antigas e o próximo quadro completo vai ao LCD com o novo tema, sem esperar a pausa. A janela continua com as cores do desktop, independentemente do tema do painel. A opção `--theme` do terminal continua independente.
 
@@ -130,7 +130,7 @@ O campo **Pausa**, abaixo do brilho na aba **Ajustes**, define de quantos em qua
 
 ### Preferências salvas
 
-A janela lembra o tema, o brilho, a pausa e a imagem escolhida entre sessões. O arquivo guarda só o caminho da imagem, então mantenha a foto no lugar. Com a imagem em exibição, `theme` vale `"imagem"` e `image` traz o caminho. Se a foto ou os desenhos do Sprite sumirem ou não puderem ser abertos, a janela avisa, volta ao Omarchy e mantém o arquivo até você mudar alguma opção. As escolhas são gravadas em `~/.config/turing/config.toml`, ou em `$XDG_CONFIG_HOME/turing/config.toml` quando essa variável estiver definida. A gravação acontece ao soltar o controle, ao fechar a janela e ao sair. Aberto pela bandeja, o app começa a enviar com essas preferências; com `--janela`, elas só preenchem os controles e o envio espera **Iniciar**.
+A janela lembra o tema, o brilho, a pausa e a imagem escolhida entre sessões. O arquivo guarda só o caminho da imagem, então mantenha a foto no lugar. Com a imagem em exibição, `theme` vale `"imagem"` e `image` traz o caminho. Se a foto ou os desenhos do Sprite sumirem ou não puderem ser abertos, a janela avisa, volta ao tema Sistema e mantém o arquivo até você mudar alguma opção. As escolhas são gravadas em `~/.config/turing/config.toml`, ou em `$XDG_CONFIG_HOME/turing/config.toml` quando essa variável estiver definida. A gravação acontece ao soltar o controle, ao fechar a janela e ao sair. Aberto pela bandeja, o app começa a enviar com essas preferências; com `--janela`, elas só preenchem os controles e o envio espera **Iniciar**.
 
 ```toml
 # Preferências da janela Turing, salvas automaticamente.
@@ -139,7 +139,7 @@ brightness = 20
 interval = 1
 ```
 
-`theme` aceita `omarchy`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete`, `planta` ou `imagem`, `brightness` aceita de 0 a 100 e `interval` aceita de 1 a 3600. Sem o arquivo, a janela usa Omarchy, 20% e 1 s. Se um valor estiver fora da faixa, só ele volta ao padrão. Se o arquivo não for um TOML válido, todos os valores voltam ao padrão. Nos dois casos, a janela mostra um aviso e mantém o arquivo como está até você mudar algum controle. A CLI não lê esse arquivo.
+`theme` aceita `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete`, `planta` ou `imagem`, `brightness` aceita de 0 a 100 e `interval` aceita de 1 a 3600. Sem o arquivo, a janela usa o tema Sistema, 20% e 1 s. Se um valor estiver fora da faixa, só ele volta ao padrão. Se o arquivo não for um TOML válido, todos os valores voltam ao padrão. Nos dois casos, a janela mostra um aviso e mantém o arquivo como está até você mudar algum controle. A CLI não lê esse arquivo.
 
 ### Indicador USB
 
@@ -153,7 +153,7 @@ A janela atualiza o indicador junto com a prévia. O estado aparece no topo, e a
 
 ## Comandos de terminal
 
-O painel usa o relógio local, as métricas do Linux e a paleta de ~/.local/state/omarchy/current/theme/colors.toml. Os sensores AMD são opcionais. Se faltarem, a temperatura fica em branco e o uso da GPU aparece como `--`.
+O painel usa o relógio local, as métricas do Linux e uma paleta escura padrão. O tema `sistema`, que é o inicial, funciona em qualquer distro. Se existir o arquivo de cores do Omarchy, `~/.local/state/omarchy/current/theme/colors.toml`, ele usa essas cores. O nome antigo do tema, `omarchy`, continua aceito. Os sensores AMD são opcionais. Se faltarem, a temperatura fica em branco e o uso da GPU aparece como `--`.
 
 Feche o monitor Python antes de enviar dados. No terminal, dentro desta pasta, execute primeiro `./target/release/turing detect`, depois `./target/release/turing once`. Confira a orientação e as cores na tela antes de usar o modo contínuo.
 
@@ -161,7 +161,7 @@ Feche o monitor Python antes de enviar dados. No terminal, dentro desta pasta, e
 | --- | --- |
 | `./target/release/turing gui` | Mostra a prévia ao vivo sem USB. Compile os dois executáveis com `./bin/build`. |
 | `./target/release/turing detect` | Busca o serial USB35INCHIPSV2 ou o ID USB 1a86:5722 no sysfs. |
-| `./target/release/turing preview [--theme T \| --image ARQ] teste.png` | Salva uma prévia sem abrir a serial. `T` pode ser `omarchy`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete` ou `planta`. Escolha um arquivo novo. |
+| `./target/release/turing preview [--theme T \| --image ARQ] teste.png` | Salva uma prévia sem abrir a serial. `T` pode ser `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete` ou `planta`. Escolha um arquivo novo. |
 | `./target/release/turing once [--theme T \| --image ARQ] [--brightness N]` | Liga a tela e envia um quadro. O brilho aceita inteiros de 0 a 100 e o padrão é 20%. |
 | `./target/release/turing run [--theme T] [--brightness N] [--interval S]` | Aplica o brilho ao abrir a porta e atualiza a cada S segundos. No tema `sprite`, S vale só para os números. Ctrl+C encerra as atualizações. |
 | `./target/release/turing off` | Desliga a tela. |
@@ -175,7 +175,7 @@ Para atualizar a cada 3 segundos com brilho de 15%, use `./target/release/turing
 
 ## Temas pelo terminal
 
-Use `./target/release/turing preview --theme terminal teste.png` para gerar um PNG com a paleta de fósforo verde. Sem `--theme` ou com `--theme omarchy`, a prévia usa as cores do Omarchy. Se omitir o arquivo, o programa tenta criar `preview.png`. Arquivos existentes são preservados.
+Use `./target/release/turing preview --theme terminal teste.png` para gerar um PNG com a paleta de fósforo verde. Sem `--theme` ou com `--theme sistema`, a prévia usa o tema Sistema, com a paleta padrão ou as cores do sistema, quando disponíveis. Se omitir o arquivo, o programa tenta criar `preview.png`. Arquivos existentes são preservados.
 
 Para exibir o tema Terminal na tela física, use `./target/release/turing once --theme terminal`. Para manter o painel atualizado, execute o comando abaixo.
 
@@ -183,7 +183,7 @@ Para exibir o tema Terminal na tela física, use `./target/release/turing once -
 ./target/release/turing run --theme terminal --brightness 20 --interval 1
 ```
 
-A escolha vale para a execução atual. Para voltar às cores do Omarchy, encerre o monitoramento com Ctrl+C e execute `./target/release/turing run`. Os três comandos aceitam `omarchy`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete` e `planta` e usam `omarchy` por padrão.
+A escolha vale para a execução atual. Para voltar ao tema Sistema, encerre o monitoramento com Ctrl+C e execute `./target/release/turing run`. Os três comandos aceitam `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete` e `planta` e usam `sistema` por padrão.
 
 O tema `sprite` mostra um personagem que reage à CPU: `./target/release/turing run --theme sprite`. Ele fica parado abaixo de 30%, anda de 30% a 70% e se enfurece acima disso, sempre após duas leituras seguidas. Nesse tema, `--interval` vale só para os números. Ao encerrar, o comando mostra quantos quadros por segundo alcançou em cada estado. Com `once`, o personagem aparece parado.
 
@@ -220,7 +220,7 @@ cargo test --locked --manifest-path gui/Cargo.toml --release --target-dir target
 Veja o [fluxo de verificação](docs/fluxo.md) para formatação, Clippy e testes específicos.
 
 - `src/metrics.rs` coleta dados de /proc e /sys.
-- `src/palette.rs` lê as cores do Omarchy e define os valores padrão.
+- `src/palette.rs` define a paleta padrão e lê as cores do Omarchy, quando existem.
 - `src/panel.rs` desenha a mesma imagem para PNG e LCD. O Batman, o Ampulhetas, o Cupom, o Cassete e o Planta ficam em `src/panel/`.
 - `src/usage.rs` lê o uso do Claude e do Codex. `src/claude.rs` cuida da barra de status que traz os limites do Claude.
 - `src/scene.rs`, `src/scene/`, `src/show.rs`, `src/sprite.rs` e `src/partial.rs` cuidam do tema Sprite.
