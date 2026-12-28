@@ -14,6 +14,9 @@ pub enum Theme {
     Cupom,
     Cassete,
     Planta,
+    Estacao,
+    Linha,
+    Boletim,
 }
 
 impl std::str::FromStr for Theme {
@@ -30,8 +33,12 @@ impl std::str::FromStr for Theme {
             "cupom" => Ok(Self::Cupom),
             "cassete" => Ok(Self::Cassete),
             "planta" => Ok(Self::Planta),
+            // The window saves the name as it is shown, with accents.
+            "estacao" | "estação" => Ok(Self::Estacao),
+            "linha" | "linha do dia" => Ok(Self::Linha),
+            "boletim" => Ok(Self::Boletim),
             _ => Err(format!(
-                "Tema desconhecido: {name}. Use sistema, terminal, sprite, batman, ampulhetas, cupom, cassete ou planta."
+                "Tema desconhecido: {name}. Use sistema, terminal, sprite, batman, ampulhetas, cupom, cassete, planta, estacao, linha ou boletim."
             )),
         }
     }
@@ -39,7 +46,7 @@ impl std::str::FromStr for Theme {
 
 impl Theme {
     /// Every theme in the order the window shows them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::System,
         Self::Terminal,
         Self::Sprite,
@@ -48,6 +55,9 @@ impl Theme {
         Self::Cupom,
         Self::Cassete,
         Self::Planta,
+        Self::Estacao,
+        Self::Linha,
+        Self::Boletim,
     ];
 
     pub fn name(self) -> &'static str {
@@ -60,17 +70,28 @@ impl Theme {
             Self::Cupom => "Cupom",
             Self::Cassete => "Cassete",
             Self::Planta => "Planta",
+            Self::Estacao => "Estação",
+            Self::Linha => "Linha do dia",
+            Self::Boletim => "Boletim",
         }
     }
 
     /// Whether the LCD must be turned on its side.
     pub fn landscape(self) -> bool {
-        matches!(self, Self::Batman | Self::Cassete | Self::Planta)
+        matches!(
+            self,
+            Self::Batman | Self::Cassete | Self::Planta | Self::Estacao | Self::Linha
+        )
     }
 
     /// Whether the theme is about Claude and Codex, so the usage must be read.
     pub fn shows_usage(self) -> bool {
         matches!(self, Self::Ampulhetas | Self::Cupom)
+    }
+
+    /// Whether the theme is about the weather, so the service must be asked.
+    pub fn shows_weather(self) -> bool {
+        matches!(self, Self::Estacao | Self::Linha | Self::Boletim)
     }
 
     pub fn palette(self) -> Palette {
@@ -81,7 +102,10 @@ impl Theme {
             | Self::Ampulhetas
             | Self::Cupom
             | Self::Cassete
-            | Self::Planta => Palette::omarchy(),
+            | Self::Planta
+            | Self::Estacao
+            | Self::Linha
+            | Self::Boletim => Palette::omarchy(),
             Self::Batman => Palette {
                 background: 0x080e18,
                 foreground: 0xeaf3ff,

@@ -418,6 +418,42 @@ pub fn time(at: i64) -> String {
     local(at).map_or_else(String::new, |t| format!("{:02}:{:02}", t.tm_hour, t.tm_min))
 }
 
+/// The local day of the week, like `Seg`.
+pub fn day_name(at: i64) -> &'static str {
+    const DAYS: [&str; 7] = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    local(at).map_or("", |day| DAYS[day.tm_wday as usize])
+}
+
+/// The local date in words, like `Segunda, 28 de dezembro`.
+pub fn long_date(at: i64) -> String {
+    const DAYS: [&str; 7] = [
+        "Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado",
+    ];
+    const MONTHS: [&str; 12] = [
+        "janeiro",
+        "fevereiro",
+        "março",
+        "abril",
+        "maio",
+        "junho",
+        "julho",
+        "agosto",
+        "setembro",
+        "outubro",
+        "novembro",
+        "dezembro",
+    ];
+    local(at).map_or_else(String::new, |day| {
+        let (name, month) = (DAYS[day.tm_wday as usize], MONTHS[day.tm_mon as usize]);
+        format!("{name}, {} de {month}", day.tm_mday)
+    })
+}
+
+/// The local hour, like `18h`.
+pub fn hour(at: i64) -> String {
+    local(at).map_or_else(String::new, |t| format!("{:02}h", t.tm_hour))
+}
+
 /// Tokens in few characters: `999`, `312 mil`, `2,2 mi`.
 pub fn short_tokens(tokens: u64) -> String {
     match tokens {
@@ -495,6 +531,14 @@ mod tests {
         format!(
             r#"{{"timestamp":"{at}","type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":{input},"cached_input_tokens":{cached},"output_tokens":{output}}}}},"rate_limits":{{"limit_id":"codex","primary":{{"used_percent":{five_hours}.0,"window_minutes":300,"resets_at":{soon}}},"secondary":{{"used_percent":38.0,"window_minutes":10080,"resets_at":{later}}}}}}}}}"#
         ) + "\n"
+    }
+
+    #[test]
+    fn dates_are_written_for_a_newspaper() {
+        // Noon in UTC is the same day from UTC-10 to UTC+10.
+        assert_eq!(long_date(NOON), "Terça, 22 de dezembro");
+        assert_eq!(day_name(NOON + 5 * DAY), "Dom");
+        assert_eq!(hour(NOON), format!("{}h", &time(NOON)[..2]));
     }
 
     #[test]

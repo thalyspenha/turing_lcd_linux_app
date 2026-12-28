@@ -12,10 +12,11 @@ use turing::{
     palette::Theme,
     panel,
     partial::Painter,
-    picture, scene,
+    picture, preferences, scene,
     show::{self, Show},
     sprite::{self, Mood, Sprites},
     usage::{self, Folders, Reader, Usage, Watcher},
+    weather::{self, City, Weather},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -89,15 +90,39 @@ fn read_usage(theme: Theme) -> Usage {
         .unwrap_or_default()
 }
 
+/// The city chosen in the window, only for the themes that show the weather.
+fn chosen_city(theme: Theme) -> Option<City> {
+    let config = preferences::path().filter(|_| theme.shows_weather())?;
+    let city = City::saved(&config);
+    if city.is_none() {
+        eprintln!("Nenhuma cidade escolhida em {}.", config.display());
+    }
+    city
+}
+
+/// One reading of the weather. It can wait for the network.
+fn read_weather(theme: Theme) -> Weather {
+    let city = chosen_city(theme);
+    let Some(cache) = weather::cache().filter(|_| city.is_some()) else {
+        return Weather { city, report: None };
+    };
+    let weather = weather::read(city, &cache, usage::now());
+    if weather.report.is_none() {
+        eprintln!("O Open-Meteo não respondeu, e não há leitura anterior desta cidade.");
+    }
+    weather
+}
+
 fn draw(
     stats: &metrics::Stats,
     usage: &Usage,
+    weather: &Weather,
     theme: Theme,
     sprites: Option<&Sprites>,
 ) -> Result<cairo::ImageSurface> {
     Ok(match sprites {
         Some(sprites) => scene::draw(stats, &sprites.frames(Mood::Calm)[0])?,
-        None => panel::draw_theme(stats, usage, usage::now(), theme)?,
+        None => panel::draw_theme(stats, usage, weather, usage::now(), theme)?,
     })
 }
 
@@ -118,7 +143,7 @@ fn preview(args: &[String]) -> Result<()> {
             _ => break,
         }
     }
-    let usage = "Use turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [arquivo.png]";
+    let usage = "Use turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim | --image foto.jpg] [arquivo.png]";
     let path = match rest {
         _ if theme.is_some() && image.is_some() => {
             return Err(format!("Escolha --image ou --theme, não os dois. {usage}").into());
@@ -137,6 +162,7 @@ fn preview(args: &[String]) -> Result<()> {
             draw(
                 &metrics::sample(&mut cpu)?,
                 &read_usage(theme),
+                &read_weather(theme),
                 theme,
                 sprites.as_ref(),
             )?
@@ -250,6 +276,15 @@ fn monitor(settings: DisplayOptions, continuous: bool) -> Result<()> {
     let watcher = Folders::from_env()
         .filter(|_| continuous && settings.theme.shows_usage())
         .map(Watcher::start);
+    // With run, the first drawing may still have no numbers, but nothing waits for the network.
+    let forecast = weather::cache()
+        .filter(|_| continuous && settings.theme.shows_weather())
+        .map(|cache| weather::Watcher::start(cache, weather::fetch));
+    let mut weather = Weather::default();
+    match &forecast {
+        Some(forecast) => forecast.set(chosen_city(settings.theme), true),
+        None => weather = read_weather(settings.theme),
+    }
     let mut port = display::open(settings.brightness)?;
     let mut delay = match &settings.image {
         Some(image) => {
@@ -286,8 +321,11 @@ fn monitor(settings: DisplayOptions, continuous: bool) -> Result<()> {
                 if let Some(latest) = watcher.as_ref().and_then(Watcher::latest) {
                     usage = latest;
                 }
+                if let Some(forecast) = &forecast {
+                    weather = forecast.latest();
+                }
                 let stats = metrics::sample(cpu)?;
-                let mut frame = draw(&stats, &usage, settings.theme, sprites.as_ref())?;
+                let mut frame = draw(&stats, &usage, &weather, settings.theme, sprites.as_ref())?;
                 painter.update(&mut port, &mut frame)?;
             }
             (None, None) => unreachable!("o painel sempre tem leitura de CPU"),
@@ -359,11 +397,11 @@ fn run() -> Result<()> {
         "help" | "--help" | "-h" => println!(
             "turing gui                     Abre a janela do Turing
 turing detect                  Identifica a tela sem abrir a porta
-turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [arquivo.png]
+turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim | --image foto.jpg] [arquivo.png]
                                Cria uma prévia
-turing once [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta | --image foto.jpg] [--brightness N]
+turing once [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim | --image foto.jpg] [--brightness N]
                                Envia um painel, ou só a imagem, com brilho de 0 a 100% (padrão 20%)
-turing run [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta] [--brightness N] [--interval S]
+turing run [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim] [--brightness N] [--interval S]
                                Atualiza até Ctrl+C com brilho de 0 a 100% (padrão 20%)
                                Uma atualização a cada S segundos (inteiro positivo, padrão 1)
 turing off                     Desliga a tela
@@ -373,6 +411,7 @@ Tema padrão para preview, once e run: sistema
 O tema sprite lê o personagem em ~/.config/turing/sprites. Com run, ele reage à CPU,
 e --interval vale só para os números.
 Os temas ampulhetas e cupom mostram os limites do Claude e do Codex, pelos registros deste PC:\num quanto resta, o outro quanto foi usado.
+Os temas estacao, linha e boletim mostram o tempo na cidade escolhida, consultado no Open-Meteo.
 A imagem (PNG ou JPG) ocupa a tela inteira, centralizada e cortada, sem métricas."
         ),
         "gui" => return launch_gui(),

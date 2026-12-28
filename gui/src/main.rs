@@ -1,3 +1,4 @@
+mod cities;
 mod config;
 mod instance;
 mod picker;
@@ -80,6 +81,7 @@ impl eframe::App for Turing<'_> {
         if let Some(path) = dropped_file(ctx) {
             session.preview.choose_image(path);
         }
+        session.search.poll();
         let mut settings = session.preview.settings();
         let preview = &session.preview;
         let screen = Screen {
@@ -93,8 +95,17 @@ impl eframe::App for Turing<'_> {
                 &preview.thumbnails,
             )
         };
-        let clicks = show_window(ui, &screen, &mut session.tab, &mut settings);
+        let clicks = show_window(
+            ui,
+            &screen,
+            &mut session.tab,
+            &mut settings,
+            &mut session.search,
+        );
         session.preview.apply(&settings);
+        if clicks.search_city {
+            session.search.ask(ctx, turing::weather::search);
+        }
         if clicks.toggle {
             session.preview.toggle();
         }

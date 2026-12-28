@@ -1,6 +1,7 @@
 //! What lives between windows: sending to the LCD, the preferences and the window's choices.
 
 use crate::{
+    cities::CitySearch,
     config, picker,
     preview::{Preview, Settings},
     tray,
@@ -39,6 +40,7 @@ pub struct Session {
     pub tab: Tab,
     /// Answer of the file chooser while it is open.
     pub picker: Option<Receiver<picker::Choice>>,
+    pub search: CitySearch,
     pub quit: bool,
     /// The tray icon. Without it, closing the window ends the app.
     pub tray: Option<tray::Link>,
@@ -67,6 +69,7 @@ impl Session {
             preferences,
             tab: Tab::holding(settings),
             picker: None,
+            search: CitySearch::default(),
             quit: false,
             tray: None,
         };

@@ -193,6 +193,7 @@ mod tests {
                     ),
                     &mut crate::ui::Tab::default(),
                     &mut crate::preview::Settings::default(),
+                    &mut Default::default(),
                 );
             });
             let meshes = ctx.tessellate(output.shapes, output.pixels_per_point);

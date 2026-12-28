@@ -8,6 +8,7 @@ O programa em Rust coleta métricas do Linux e desenha um quadro de 320 × 480 o
 | [gui/src/ui.rs](../gui/src/ui.rs) | Desenha tudo o que aparece na janela: abas, prévia, avisos e Iniciar/Parar. |
 | [gui/src/preview.rs](../gui/src/preview.rs) | Gerencia o estado de envio, a thread de trabalho, a textura, os comandos e os temporizadores. |
 | [gui/src/picker.rs](../gui/src/picker.rs) | Abre o seletor de arquivos do sistema pelo portal, numa thread própria. |
+| [gui/src/cities.rs](../gui/src/cities.rs) | Guarda o texto e o resultado da busca de cidades, feita numa thread própria. |
 | [gui/src/config.rs](../gui/src/config.rs) | Lê e grava as preferências da janela em `config.toml`. |
 | [gui/src/theme.rs](../gui/src/theme.rs) | Acompanha a paleta do desktop e mantém o contraste dos controles. |
 | [src/lib.rs](../src/lib.rs) | Expõe os módulos compartilhados entre a CLI e a GUI. |
@@ -19,6 +20,10 @@ O programa em Rust coleta métricas do Linux e desenha um quadro de 320 × 480 o
 | [panel/ampulhetas.rs](../src/panel/ampulhetas.rs) | Desenha o tema Ampulhetas em 320 × 480 a partir de `Usage`. O relógio não mostra segundos, então nada é enviado ao LCD enquanto os dados e o minuto não mudam. |
 | [panel/cassete.rs](../src/panel/cassete.rs) | Desenha o tema Cassete em 480 × 320. A fita segue a RAM, e cada medidor tem 14 segmentos. |
 | [panel/planta.rs](../src/panel/planta.rs) | Desenha o tema Planta em 480 × 320. A hachura parte da base de cada peça, então encher mais não move as linhas já desenhadas. |
+| [panel/estacao.rs](../src/panel/estacao.rs) | Desenha o tema Estação em 480 × 320 a partir de `Weather`. Os textos da direita diminuem para caber em 90 px. Também não mostra segundos. |
+| [panel/linha.rs](../src/panel/linha.rs) | Desenha o tema Linha do dia em 480 × 320 a partir de `Weather`. A curva passa por todas as horas, e o primeiro ponto é a temperatura medida. Também não mostra segundos. |
+| [panel/boletim.rs](../src/panel/boletim.rs) | Desenha o tema Boletim em 320 × 480 a partir de `Weather`. `headline` escolhe a manchete, e `story`, as duas frases. Também não mostra segundos. |
+| [panel/canvas.rs](../src/panel/canvas.rs) | Formas, figuras do tempo, textos que diminuem para caber, a placa "Escolha a cidade" e os formatos comuns aos temas de tempo. |
 | [panel/cupom.rs](../src/panel/cupom.rs) | Desenha o tema Cupom em 320 × 480 a partir de `Usage`, com o carimbo pelo pior limite. Também não mostra segundos. |
 | [picture.rs](../src/picture.rs) | Abre um PNG ou JPG com o crate `image`, gira pelo EXIF, cobre 320 × 480 com corte central, compõe a transparência sobre preto e devolve uma superfície Cairo RGB24. |
 | [partial.rs](../src/partial.rs) | Guarda uma cópia do que o LCD mostra e escolhe os retângulos que mudaram: primeiro a faixa do personagem, depois até 6 KB do resto, em rodízio. Nos outros temas, `Painter::update` envia de uma vez tudo o que mudou. |
@@ -29,6 +34,8 @@ O programa em Rust coleta métricas do Linux e desenha um quadro de 320 × 480 o
 | [scene/letters.rs](../src/scene/letters.rs) | Guarda os algarismos e as letras em pixel. Um caractere novo precisa ser desenhado ali. |
 | [sprite.rs](../src/sprite.rs) | Lê as tiras do personagem em `~/.config/turing/sprites`, amplia 2× e escolhe o estado pela CPU, após duas leituras seguidas na mesma faixa. |
 | [usage.rs](../src/usage.rs) | Soma os tokens de hoje e lê os limites do Claude e do Codex nos registros locais. `Reader` continua de onde parou em cada arquivo, e `Watcher` o chama a cada 10 s numa thread própria. Na CLI, `preview` e `once` usam o `Reader` uma vez. `run` e a janela usam o `Watcher`. Na janela, os testes não leem os registros do usuário. |
+| [weather.rs](../src/weather.rs) | Busca cidades e consulta o tempo no Open-Meteo. `Watcher` pergunta a cada 15 min numa thread própria, só com uma cidade e enquanto estiver ativo, e tenta de novo em 1 min após uma falha. A última leitura fica em `~/.local/state/turing/weather.json`. Descartar o `Watcher` não espera a rede. Na CLI, `preview` e `once` usam `read` uma vez, e `run` usa o `Watcher`. Na janela, `Preview::watch_weather` liga a consulta quando o tema de tempo está em exibição ou a janela está aberta, por causa das miniaturas. |
+| [preferences.rs](../src/preferences.rs) | Dá o caminho do `config.toml`, usado pela janela e pela CLI. |
 | [claude.rs](../src/claude.rs) | Ativa e desativa a barra de status do Claude Code e salva os limites que ela recebe em `~/.local/state/turing/claude.json`, por arquivo temporário renomeado. Ignora uma janela mais antiga que a salva, porque uma sessão parada pode repetir números velhos. |
 | [usb.rs](../src/usb.rs) | Identifica a tela no sysfs e consulta a existência do caminho em `/dev`. |
 | [display.rs](../src/display.rs) | Reserva a porta, configura a serial, liga ou desliga a tela e envia o quadro. |
@@ -45,7 +52,7 @@ A [integração visual](../gui/src/theme.rs) usa o mesmo leitor de paleta da CLI
 
 A [interface](../gui/src/ui.rs) recebe um `Screen` com o que mostrar, altera só `Settings` e `Tab` e devolve `Clicks`. `Places` reserva primeiro a área da prévia e a de Iniciar/Parar, e as opções ocupam o resto, com rolagem. Por isso a prévia e o botão não mudam de lugar ao trocar de aba. A aba aberta não é salva nem chega à thread de envio.
 
-A [prévia ao vivo](../gui/src/preview.rs) solicita uma amostra por segundo enquanto a janela está visível. Uma thread de trabalho usa os mesmos módulos de métricas e desenho da CLI. A cada amostra, ela coleta as métricas uma vez e desenha o painel nos temas de `PANELS` (Sistema, Terminal, Batman, Ampulhetas, Cupom, Cassete e Planta), além da cena do Sprite, convertendo os pixels RGB24 do Cairo para o egui em memória. A janela mantém uma textura por tema na resolução do desenho, mostrada nas miniaturas na ordem de `Theme::ALL`. A prévia grande reutiliza a textura do tema escolhido e ajusta a escala mantendo a proporção da textura. Por isso, trocar de tema muda a prévia sem esperar uma nova amostra. A prévia dispensa arquivos temporários e conexão USB. A mesma thread consulta o estado USB a cada amostra e o envia à janela separadamente do resultado do desenho. Uma falha de detecção não interrompe o painel.
+A [prévia ao vivo](../gui/src/preview.rs) solicita uma amostra por segundo enquanto a janela está visível. Uma thread de trabalho usa os mesmos módulos de métricas e desenho da CLI. A cada amostra, ela coleta as métricas uma vez e desenha o painel nos temas de `PANELS` (Sistema, Terminal, Batman, Ampulhetas, Cupom, Cassete, Planta, Estação, Linha do dia e Boletim), além da cena do Sprite, convertendo os pixels RGB24 do Cairo para o egui em memória. A janela mantém uma textura por tema na resolução do desenho, mostrada nas miniaturas na ordem de `Theme::ALL`. A prévia grande reutiliza a textura do tema escolhido e ajusta a escala mantendo a proporção da textura. Por isso, trocar de tema muda a prévia sem esperar uma nova amostra. A prévia dispensa arquivos temporários e conexão USB. A mesma thread consulta o estado USB a cada amostra e o envia à janela separadamente do resultado do desenho. Uma falha de detecção não interrompe o painel.
 
 ### Bandeja e ciclo da janela
 

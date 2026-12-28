@@ -21,13 +21,14 @@ use turing::{
     sprite::{self, Mood, Sprites},
     usage::{self, Folders, Usage, Watcher},
     usb,
+    weather::{self, City, Weather},
 };
 
 /// How often the miniatures get a new sample while the LCD shows a still picture.
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Themes that fill the LCD with a panel without sprite animation.
-pub const PANELS: [Theme; 7] = [
+pub const PANELS: [Theme; 10] = [
     Theme::System,
     Theme::Terminal,
     Theme::Batman,
@@ -35,6 +36,9 @@ pub const PANELS: [Theme; 7] = [
     Theme::Cupom,
     Theme::Cassete,
     Theme::Planta,
+    Theme::Estacao,
+    Theme::Linha,
+    Theme::Boletim,
 ];
 
 struct Frame {
@@ -85,7 +89,7 @@ struct ThemeRejection {
 }
 
 /// What the user chooses in the window.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub theme: Theme,
     pub brightness: u8,
@@ -94,6 +98,8 @@ pub struct Settings {
     pub image: Option<PathBuf>,
     /// Shows only `image`, in place of the panel.
     pub show_image: bool,
+    /// Where the themes about the weather look.
+    pub city: Option<City>,
 }
 
 impl Default for Settings {
@@ -104,6 +110,7 @@ impl Default for Settings {
             interval: 1,
             image: None,
             show_image: false,
+            city: None,
         }
     }
 }
@@ -232,6 +239,11 @@ pub struct Preview {
     next: Instant,
     latest: Latest,
     repaint: Repaint,
+    /// Shared with the worker, which only reads the last answer.
+    forecast: Option<Arc<weather::Watcher>>,
+    /// The city and whether it is being watched, as last told to `forecast`.
+    watched: (Option<City>, bool),
+    window: bool,
     worker: Option<thread::JoinHandle<()>>,
 }
 
@@ -247,7 +259,13 @@ impl Drop for Preview {
 
 impl Preview {
     pub fn new() -> Self {
-        Self::start(display::open, sprite::folder(), Folders::from_env())
+        let forecast = weather::cache().map(|cache| weather::Watcher::start(cache, weather::fetch));
+        Self::start(
+            display::open,
+            sprite::folder(),
+            Folders::from_env(),
+            forecast,
+        )
     }
 
     /// Tests never read the user's own records.
@@ -261,14 +279,17 @@ impl Preview {
         open: impl Fn(u8) -> std::io::Result<File> + Send + 'static,
         sprites: Option<PathBuf>,
     ) -> Self {
-        Self::start(open, sprites, None)
+        Self::start(open, sprites, None, None)
     }
 
     fn start(
         open: impl Fn(u8) -> std::io::Result<File> + Send + 'static,
         sprites: Option<PathBuf>,
         records: Option<Folders>,
+        forecast: Option<weather::Watcher>,
     ) -> Self {
+        let forecast = forecast.map(Arc::new);
+        let answers = forecast.clone();
         let (request, commands) = mpsc::channel();
         let (notify, events) = mpsc::channel();
         let (reject, rejections) = mpsc::channel();
@@ -282,6 +303,10 @@ impl Preview {
             let watcher = records.map(Watcher::start);
             let usage = || {
                 let latest = watcher.as_ref().and_then(Watcher::latest);
+                latest.unwrap_or_default()
+            };
+            let weather = || {
+                let latest = answers.as_ref().map(|forecast| forecast.latest());
                 latest.unwrap_or_default()
             };
             let mut port = None;
@@ -453,7 +478,7 @@ impl Preview {
                             report(Transmission::Failed(format!("Envio interrompido: {error}")));
                         }
                         if let Some(stats) = &reading {
-                            waiting = draw_panels(stats, &usage())?;
+                            waiting = draw_panels(stats, &usage(), &weather())?;
                         }
                         Ok(Frame {
                             panels: std::mem::take(&mut waiting),
@@ -495,9 +520,9 @@ impl Preview {
                 }
                 let result = sample(&mut cpu).and_then(|stats| {
                     let mut images = Vec::with_capacity(PANELS.len());
-                    let (usage, now) = (usage(), usage::now());
+                    let (usage, weather, now) = (usage(), weather(), usage::now());
                     for each in PANELS {
-                        let mut surface = panel::draw_theme(&stats, &usage, now, each)
+                        let mut surface = panel::draw_theme(&stats, &usage, &weather, now, each)
                             .map_err(|e| e.to_string())?;
                         images.push(render(&mut surface)?);
                         if each == theme && !showing {
@@ -547,6 +572,9 @@ impl Preview {
             next: Instant::now(),
             latest: Latest::default(),
             repaint,
+            forecast,
+            watched: (None, false),
+            window: false,
             worker: Some(worker),
         }
     }
@@ -566,6 +594,20 @@ impl Preview {
         }
         self.set_brightness(settings.brightness);
         self.set_interval(settings.interval);
+        self.settings.city.clone_from(&settings.city);
+        self.watch_weather();
+    }
+
+    /// Asks about the weather only while someone can see it.
+    fn watch_weather(&mut self) {
+        let active = watches_weather(&self.settings, self.window);
+        if self.watched.1 == active && self.watched.0 == self.settings.city {
+            return;
+        }
+        self.watched = (self.settings.city.clone(), active);
+        if let Some(forecast) = &self.forecast {
+            forecast.set(self.settings.city.clone(), active);
+        }
     }
 
     /// Shows a file the user has just picked. The same file is read again, as it may have changed.
@@ -703,6 +745,8 @@ impl Preview {
     /// Connects a new window. Its textures are made again from the newest drawings.
     pub fn attach(&mut self, ctx: &egui::Context) {
         self.repaint.set(ctx.clone());
+        self.window = true;
+        self.watch_weather();
         self.forget_textures();
         let latest = &mut self.latest;
         latest.new_panels = !latest.panels.is_empty();
@@ -715,6 +759,8 @@ impl Preview {
     /// The window is gone. Sending goes on, and `poll` takes the place of `update`.
     pub fn detach(&mut self) {
         self.repaint.clear();
+        self.window = false;
+        self.watch_weather();
         self.forget_textures();
     }
 
@@ -743,6 +789,8 @@ impl Preview {
         while let Ok(rejection) = self.theme_rejections.try_recv() {
             self.reject_theme(rejection);
         }
+        // A rejected picture or theme may have brought another one back.
+        self.watch_weather();
         match self.frames.try_recv() {
             Ok((frame, status)) => {
                 self.usb = Some(status);
@@ -847,16 +895,25 @@ impl Preview {
     }
 }
 
+/// Whether someone can see the weather: on the LCD, or in the miniatures of the window.
+fn watches_weather(settings: &Settings, window: bool) -> bool {
+    window || (settings.theme.shows_weather() && !settings.show_image)
+}
+
 fn load_sprites(folder: Option<&Path>) -> Result<Sprites, String> {
     Sprites::load(folder.ok_or("Pasta de sprites indisponível: defina HOME.")?)
 }
 
-fn draw_panels(stats: &metrics::Stats, usage: &Usage) -> Result<Vec<ColorImage>, String> {
+fn draw_panels(
+    stats: &metrics::Stats,
+    usage: &Usage,
+    weather: &Weather,
+) -> Result<Vec<ColorImage>, String> {
     let now = usage::now();
     PANELS
         .iter()
         .map(|theme| {
-            let surface = panel::draw_theme(stats, usage, now, *theme);
+            let surface = panel::draw_theme(stats, usage, weather, now, *theme);
             render(&mut surface.map_err(|e| e.to_string())?)
         })
         .collect()
@@ -1483,6 +1540,7 @@ pub(crate) mod tests {
                         ),
                         &mut crate::ui::Tab::default(),
                         &mut Settings::default(),
+                        &mut Default::default(),
                     );
                 },
             );
@@ -1684,13 +1742,113 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn usage_themes_send_nothing_while_nothing_changes() {
+    fn themes_without_seconds_send_nothing_while_nothing_changes() {
         // Side by side, since most of this test is waiting.
         thread::scope(|scope| {
-            for theme in PANELS.into_iter().filter(|theme| theme.shows_usage()) {
+            let quiet = |theme: &Theme| theme.shows_usage() || theme.shows_weather();
+            for theme in PANELS.into_iter().filter(quiet) {
                 scope.spawn(move || quiet_while_nothing_changes(theme));
             }
         });
+    }
+
+    fn city(name: &str) -> City {
+        City {
+            name: name.into(),
+            region: String::new(),
+            latitude: 0.,
+            longitude: 0.,
+        }
+    }
+
+    #[test]
+    fn weather_is_asked_only_for_its_themes_or_an_open_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let (asked, questions) = mpsc::channel();
+        let forecast = weather::Watcher::start(dir.path().join("w.json"), move |city| {
+            let _ = asked.send(city.name.clone());
+            Err("sem rede".into())
+        });
+        let mut preview = Preview::start(
+            |_| Err(std::io::Error::other("sem porta")),
+            None,
+            None,
+            Some(forecast),
+        );
+        let quiet = || questions.recv_timeout(Duration::from_millis(150)).is_err();
+        let question = || questions.recv_timeout(Duration::from_secs(5)).unwrap();
+        let mut settings = Settings {
+            city: Some(city("A")),
+            ..Settings::default()
+        };
+        preview.apply(&settings);
+        assert_eq!(preview.settings().city, Some(city("A")));
+        assert!(quiet(), "sem ninguém olhando");
+        settings.theme = Theme::Estacao;
+        // A picture on display hides the theme.
+        settings.image = Some("/nao-existe.png".into());
+        settings.show_image = true;
+        assert!(!watches_weather(&settings, false) && watches_weather(&settings, true));
+        settings.show_image = false;
+        preview.apply(&settings);
+        assert_eq!(question(), "A");
+        settings.theme = Theme::Terminal;
+        settings.city = Some(city("B"));
+        preview.apply(&settings);
+        assert!(quiet(), "tema sem tempo");
+        // The window shows the miniature of every theme.
+        preview.attach(&egui::Context::default());
+        assert_eq!(question(), "B");
+        preview.detach();
+        settings.city = Some(city("C"));
+        preview.apply(&settings);
+        assert!(quiet(), "janela fechada");
+    }
+
+    #[test]
+    fn weather_answer_reaches_the_miniature() {
+        let dir = tempfile::tempdir().unwrap();
+        let (release, answers) = mpsc::channel::<()>();
+        let answer = r#"{"current": {"temperature_2m": 24, "apparent_temperature": 26,
+            "relative_humidity_2m": 86, "weather_code": 61, "is_day": 1,
+            "wind_speed_10m": 22, "wind_direction_10m": 225},
+            "hourly": {"time": []}, "daily": {"time": []}}"#;
+        let forecast = weather::Watcher::start(dir.path().join("w.json"), move |_| {
+            let _ = answers.recv();
+            Ok(answer.into())
+        });
+        let mut preview = Preview::start(
+            |_| Err(std::io::Error::other("sem porta")),
+            None,
+            None,
+            Some(forecast),
+        );
+        let ctx = egui::Context::default();
+        preview.attach(&ctx);
+        preview.apply(&Settings {
+            theme: Theme::Estacao,
+            city: Some(city("A")),
+            ..Settings::default()
+        });
+        // The red of the thermometer above its bulb.
+        let index = PANELS.iter().position(|t| *t == Theme::Estacao).unwrap();
+        let limit = Instant::now() + Duration::from_secs(10);
+        let mut wait_for = |filled: bool| loop {
+            preview.update(&ctx);
+            let red = preview
+                .latest
+                .panels
+                .get(index)
+                .map(|image| image[(49, 240)] == Color32::from_rgb(0xc4, 0x26, 0x2b));
+            if red == Some(filled) {
+                break;
+            }
+            assert!(Instant::now() < limit, "{filled}: {red:?}");
+            thread::sleep(Duration::from_millis(20));
+        };
+        wait_for(false);
+        release.send(()).unwrap();
+        wait_for(true);
     }
 
     fn quiet_while_nothing_changes(theme: Theme) {

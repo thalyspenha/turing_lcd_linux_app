@@ -1,10 +1,15 @@
 use crate::metrics::Stats;
 use crate::palette::{Palette, Theme};
 use crate::usage::Usage;
+use crate::weather::Weather;
 mod ampulhetas;
 mod batman;
+mod boletim;
+mod canvas;
 mod cassete;
 mod cupom;
+mod estacao;
+mod linha;
 mod planta;
 use cairo::{Context, FontSlant, FontWeight, Format, ImageSurface};
 use std::sync::{Mutex, PoisonError};
@@ -20,10 +25,12 @@ pub(crate) fn percentage(value: Option<u64>) -> String {
 /// can come out with slightly different letters, so they take turns.
 static DRAWING: Mutex<()> = Mutex::new(());
 
-/// Draws a theme. Only the ones about Claude and Codex look at `usage`.
+/// Draws a theme. Only the ones about Claude and Codex look at `usage`, and only the ones about
+/// the weather look at `weather`.
 pub fn draw_theme(
     stats: &Stats,
     usage: &Usage,
+    weather: &Weather,
     now: i64,
     theme: Theme,
 ) -> Result<ImageSurface, cairo::Error> {
@@ -34,6 +41,9 @@ pub fn draw_theme(
         Theme::Ampulhetas => ampulhetas::draw(&stats.clock, usage, now),
         Theme::Cassete => cassete::draw(stats),
         Theme::Planta => planta::draw(stats, now),
+        Theme::Estacao => estacao::draw(&stats.clock, weather, now),
+        Theme::Linha => linha::draw(&stats.clock, weather, now),
+        Theme::Boletim => boletim::draw(&stats.clock, weather, now),
         Theme::Cupom => cupom::draw(&stats.clock, usage, now),
         _ => metrics(stats, &palette),
     }
@@ -157,7 +167,8 @@ fn panels_drawn_at_the_same_time_come_out_equal() {
             gpu_temp: String::new(),
         };
         Theme::ALL.map(|theme| {
-            let mut frame = draw_theme(&stats, &Usage::default(), 0, theme).unwrap();
+            let mut frame =
+                draw_theme(&stats, &Usage::default(), &Weather::default(), 0, theme).unwrap();
             frame.data().unwrap().to_vec()
         })
     };
@@ -188,7 +199,8 @@ mod probe {
     }
 
     pub fn pixels(stats: &Stats, theme: Theme) -> Vec<u32> {
-        let mut frame = draw_theme(stats, &Usage::default(), 0, theme).unwrap();
+        let mut frame =
+            draw_theme(stats, &Usage::default(), &Weather::default(), 0, theme).unwrap();
         let data = frame.data().unwrap();
         let words = data.as_chunks::<4>().0.iter();
         words.map(|p| u32::from_ne_bytes(*p) & 0xffffff).collect()

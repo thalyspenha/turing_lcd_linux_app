@@ -72,7 +72,7 @@ fn save(path: &Path, account: &Account) -> io::Result<()> {
 }
 
 /// Writes beside the file and renames, so nobody reads half of it.
-fn replace(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn replace(path: &Path, text: &str) -> io::Result<()> {
     // Several Claude Code sessions can write at the same time.
     let mut name = path.as_os_str().to_owned();
     name.push(format!(".{}.tmp", std::process::id()));

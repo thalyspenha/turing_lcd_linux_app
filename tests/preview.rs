@@ -289,3 +289,30 @@ fn claude_limits_reach_the_hourglass() -> Result<(), Box<dyn std::error::Error>>
     assert!(turing(&["claude", "desativar"]).status()?.success());
     Ok(())
 }
+
+/// Without a chosen city nothing is asked, so this test does not use the internet.
+#[test]
+fn preview_of_the_weather_themes_works_without_a_city() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    for (name, file, size) in [
+        ("estacao", "a.png", (480, 320)),
+        ("estação", "b.png", (480, 320)),
+        ("linha", "c.png", (480, 320)),
+        ("boletim", "d.png", (320, 480)),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_turing"))
+            .current_dir(dir.path())
+            .env("HOME", dir.path())
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_STATE_HOME")
+            .args(["preview", "--theme", name, file])
+            .output()?;
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{stderr}");
+        assert!(stderr.contains("Nenhuma cidade"), "{stderr}");
+        let image =
+            cairo::ImageSurface::create_from_png(&mut fs::File::open(dir.path().join(file))?)?;
+        assert_eq!((image.width(), image.height()), size);
+    }
+    Ok(())
+}

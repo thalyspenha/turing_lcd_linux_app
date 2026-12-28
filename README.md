@@ -84,7 +84,7 @@ Se a porta estiver ocupada, a prévia continua funcionando. Passe o mouse sobre 
 
 ### Tema do painel
 
-A aba **Temas** mostra um cartão para cada tema: **Sistema**, **Terminal**, **Sprite**, **Batman**, **Ampulhetas**, **Cupom**, **Cassete** e **Planta**. As miniaturas usam a mesma leitura de métricas. Clique em um cartão para escolher o tema. O escolhido fica contornado pela cor de destaque. Quando não há espaço para tudo, as descrições só aparecem ao passar o mouse.
+A aba **Temas** mostra um cartão para cada tema: **Sistema**, **Terminal**, **Sprite**, **Batman**, **Ampulhetas**, **Cupom**, **Cassete**, **Planta**, **Estação**, **Linha do dia** e **Boletim**. As miniaturas usam a mesma leitura de métricas. Clique em um cartão para escolher o tema. O escolhido fica contornado pela cor de destaque. Quando não há espaço para tudo, as descrições só aparecem ao passar o mouse.
 
 O tema **Sprite** mostra um personagem numa clareira da selva, que fica parado, anda ou se enfurece conforme a CPU. CPU, GPU e RAM ficam no solo, cada uma com dez bananas, e cada banana vale 10%. As cores são próprias do tema. A prévia também anima, mesmo sem USB. Nesse tema, **Pausa** vale só para os números. Se os desenhos faltarem, a janela avisa e mantém o tema anterior. Veja [como trocar o personagem](#trocar-o-personagem-do-sprite).
 
@@ -95,6 +95,14 @@ O tema **Batman** usa a tela na horizontal (480 × 320). Gire o LCD 90° no sent
 O tema **Cassete** também usa a tela na horizontal, girada como no Batman. A fita passa do carretel esquerdo para o direito conforme a RAM, e três medidores mostram CPU, GPU e RAM.
 
 O tema **Planta** segue a mesma posição e mostra a placa-mãe como um desenho técnico. O processador e a placa de vídeo enchem com hachura conforme o uso, e os quatro pentes de memória enchem um por vez. A partir de 90%, a hachura e o número ficam vermelhos.
+
+O tema **Estação** segue a mesma posição e mostra o tempo em instrumentos antigos: temperatura, umidade, vento e a maior chance de chuva das próximas 12 horas. O ponteiro vermelho aponta de onde o vento vem. Os dados vêm do [Open-Meteo](https://open-meteo.com) (CC BY 4.0, gratuito para uso não comercial), que recebe só as coordenadas da cidade. Sem uma cidade escolhida, nada é consultado. Se a leitura tiver mais de 30 minutos, o horário dela aparece no lugar da condição. Depois de 3 horas, os valores viram `--`.
+
+O tema **Linha do dia** usa a mesma posição e a mesma cidade. A curva é a temperatura das próximas 24 horas, e cada barra é a maior chance de chuva em 3 horas, com cor viva a partir de 50%. O rodapé diz quando a chuva é mais provável nas próximas 24 horas, ou "Sem chuva à vista" abaixo de 30%.
+
+O tema **Boletim** usa a tela em pé e a mesma cidade. É a primeira página de um jornal, com uma manchete escolhida pelo tempo, como "CHUVA À TARDE, LEVE GUARDA-CHUVA", os horários mais quente e mais frio e a previsão dos próximos três dias.
+
+Para escolher a cidade, selecione um desses três temas, escreva o nome no campo que aparece no alto da aba **Temas** e clique em **Buscar**. A lista mostra o estado e o país, para separar cidades de mesmo nome. A escolha fica salva e vale também para `turing preview`, `once` e `run`. O tempo é consultado a cada 15 minutos, só com um tema de tempo em exibição ou com a janela aberta. A última leitura fica em `~/.local/state/turing/weather.json`.
 
 O tema **Ampulhetas** mostra quanto resta dos limites do Claude e do Codex. A areia de cima é o que resta das 5 horas, e a lua, o que resta da semana. Com 10% ou menos, a cor muda para vermelho. Embaixo ficam os tokens de hoje: entrada, saída e gravação de cache, sem a releitura de cache. Os dados vêm dos registros que os dois programas guardam neste PC, sem internet nem senha, e são conferidos a cada 10 segundos. Os limites só mudam quando você usa o programa aqui. Se a última leitura tiver mais de uma hora, aparece o horário dela, como `lido 14:10`. Sem dados, aparece `--`.
 
@@ -130,7 +138,7 @@ O campo **Pausa**, abaixo do brilho na aba **Ajustes**, define de quantos em qua
 
 ### Preferências salvas
 
-A janela lembra o tema, o brilho, a pausa e a imagem escolhida entre sessões. O arquivo guarda só o caminho da imagem, então mantenha a foto no lugar. Com a imagem em exibição, `theme` vale `"imagem"` e `image` traz o caminho. Se a foto ou os desenhos do Sprite sumirem ou não puderem ser abertos, a janela avisa, volta ao tema Sistema e mantém o arquivo até você mudar alguma opção. As escolhas são gravadas em `~/.config/turing/config.toml`, ou em `$XDG_CONFIG_HOME/turing/config.toml` quando essa variável estiver definida. A gravação acontece ao soltar o controle, ao fechar a janela e ao sair. Aberto pela bandeja, o app começa a enviar com essas preferências; com `--janela`, elas só preenchem os controles e o envio espera **Iniciar**.
+A janela lembra o tema, o brilho, a pausa, a cidade e a imagem escolhida entre sessões. O arquivo guarda só o caminho da imagem, então mantenha a foto no lugar. Com a imagem em exibição, `theme` vale `"imagem"` e `image` traz o caminho. Se a foto ou os desenhos do Sprite sumirem ou não puderem ser abertos, a janela avisa, volta ao tema Sistema e mantém o arquivo até você mudar alguma opção. As escolhas são gravadas em `~/.config/turing/config.toml`, ou em `$XDG_CONFIG_HOME/turing/config.toml` quando essa variável estiver definida. A gravação acontece ao soltar o controle, ao fechar a janela e ao sair. Aberto pela bandeja, o app começa a enviar com essas preferências; com `--janela`, elas só preenchem os controles e o envio espera **Iniciar**.
 
 ```toml
 # Preferências da janela Turing, salvas automaticamente.
@@ -139,7 +147,7 @@ brightness = 20
 interval = 1
 ```
 
-`theme` aceita `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete`, `planta` ou `imagem`, `brightness` aceita de 0 a 100 e `interval` aceita de 1 a 3600. Sem o arquivo, a janela usa o tema Sistema, 20% e 1 s. Se um valor estiver fora da faixa, só ele volta ao padrão. Se o arquivo não for um TOML válido, todos os valores voltam ao padrão. Nos dois casos, a janela mostra um aviso e mantém o arquivo como está até você mudar algum controle. A CLI não lê esse arquivo.
+`theme` aceita `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete`, `planta`, `estação`, `linha do dia`, `boletim` ou `imagem`, `brightness` aceita de 0 a 100 e `interval` aceita de 1 a 3600. Sem o arquivo, a janela usa o tema Sistema, 20% e 1 s. Se um valor estiver fora da faixa, só ele volta ao padrão. Se o arquivo não for um TOML válido, todos os valores voltam ao padrão. Nos dois casos, a janela mostra um aviso e mantém o arquivo como está até você mudar algum controle. A CLI só lê desse arquivo a cidade dos temas de tempo.
 
 ### Indicador USB
 
@@ -161,7 +169,7 @@ Feche o monitor Python antes de enviar dados. No terminal, dentro desta pasta, e
 | --- | --- |
 | `./target/release/turing gui` | Mostra a prévia ao vivo sem USB. Compile os dois executáveis com `./bin/build`. |
 | `./target/release/turing detect` | Busca o serial USB35INCHIPSV2 ou o ID USB 1a86:5722 no sysfs. |
-| `./target/release/turing preview [--theme T \| --image ARQ] teste.png` | Salva uma prévia sem abrir a serial. `T` pode ser `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete` ou `planta`. Escolha um arquivo novo. |
+| `./target/release/turing preview [--theme T \| --image ARQ] teste.png` | Salva uma prévia sem abrir a serial. `T` pode ser `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete`, `planta`, `estacao`, `linha` ou `boletim`. Escolha um arquivo novo. |
 | `./target/release/turing once [--theme T \| --image ARQ] [--brightness N]` | Liga a tela e envia um quadro. O brilho aceita inteiros de 0 a 100 e o padrão é 20%. |
 | `./target/release/turing run [--theme T] [--brightness N] [--interval S]` | Aplica o brilho ao abrir a porta e atualiza a cada S segundos. No tema `sprite`, S vale só para os números. Ctrl+C encerra as atualizações. |
 | `./target/release/turing off` | Desliga a tela. |
@@ -183,13 +191,13 @@ Para exibir o tema Terminal na tela física, use `./target/release/turing once -
 ./target/release/turing run --theme terminal --brightness 20 --interval 1
 ```
 
-A escolha vale para a execução atual. Para voltar ao tema Sistema, encerre o monitoramento com Ctrl+C e execute `./target/release/turing run`. Os três comandos aceitam `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete` e `planta` e usam `sistema` por padrão.
+A escolha vale para a execução atual. Para voltar ao tema Sistema, encerre o monitoramento com Ctrl+C e execute `./target/release/turing run`. Os três comandos aceitam `sistema`, `terminal`, `sprite`, `batman`, `ampulhetas`, `cupom`, `cassete`, `planta`, `estacao`, `linha` e `boletim` e usam `sistema` por padrão.
 
 O tema `sprite` mostra um personagem que reage à CPU: `./target/release/turing run --theme sprite`. Ele fica parado abaixo de 30%, anda de 30% a 70% e se enfurece acima disso, sempre após duas leituras seguidas. Nesse tema, `--interval` vale só para os números. Ao encerrar, o comando mostra quantos quadros por segundo alcançou em cada estado. Com `once`, o personagem aparece parado.
 
 Os temas `ampulhetas` e `cupom` mostram o uso do Claude e do Codex. Antes, [ative os limites do Claude](#tema-do-painel). Com `run`, os registros são conferidos a cada 10 segundos, seja qual for o `--interval`.
 
-Os temas `batman`, `cassete` e `planta` saem na horizontal. Veja em [Tema do painel](#tema-do-painel) como girar a tela.
+Os temas `batman`, `cassete`, `planta`, `estacao` e `linha` saem na horizontal. Veja em [Tema do painel](#tema-do-painel) como girar a tela.
 
 ## Diagnóstico
 
@@ -221,7 +229,7 @@ Veja o [fluxo de verificação](docs/fluxo.md) para formatação, Clippy e teste
 
 - `src/metrics.rs` coleta dados de /proc e /sys.
 - `src/palette.rs` define a paleta padrão e lê as cores do Omarchy, quando existem.
-- `src/panel.rs` desenha a mesma imagem para PNG e LCD. O Batman, o Ampulhetas, o Cupom, o Cassete e o Planta ficam em `src/panel/`.
+- `src/panel.rs` desenha a mesma imagem para PNG e LCD. O Batman, o Ampulhetas, o Cupom, o Cassete, o Planta, o Estação, o Linha do dia e o Boletim ficam em `src/panel/`.
 - `src/usage.rs` lê o uso do Claude e do Codex. `src/claude.rs` cuida da barra de status que traz os limites do Claude.
 - `src/scene.rs`, `src/scene/`, `src/show.rs`, `src/sprite.rs` e `src/partial.rs` cuidam do tema Sprite.
 - `src/picture.rs` abre a imagem própria.

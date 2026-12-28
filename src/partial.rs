@@ -443,7 +443,14 @@ mod tests {
             .iter()
             .enumerate()
             {
-                let mut frame = panel::draw_theme(stats, &Usage::default(), 0, theme).unwrap();
+                let mut frame = panel::draw_theme(
+                    stats,
+                    &Usage::default(),
+                    &crate::weather::Weather::default(),
+                    0,
+                    theme,
+                )
+                .unwrap();
                 let mut bytes = Vec::new();
                 let sent = painter.update(&mut bytes, &mut frame).unwrap();
                 receive(&bytes, &mut screen);

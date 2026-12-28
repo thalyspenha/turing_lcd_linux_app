@@ -3,12 +3,12 @@
 use crate::preview::Settings;
 use serde::{Deserialize, Serialize};
 use std::{
-    env,
-    ffi::OsString,
     fs, io,
     path::{Path, PathBuf},
 };
-use turing::palette::Theme;
+use turing::{palette::Theme, weather::City};
+
+pub use turing::preferences::path;
 
 /// Longest pause the window offers, in seconds.
 pub const MAX_INTERVAL: u64 = 3600;
@@ -25,6 +25,8 @@ struct Stored {
     brightness: Option<i64>,
     interval: Option<i64>,
     image: Option<PathBuf>,
+    /// Read apart, so a bad city does not fail the whole file.
+    city: Option<toml::Value>,
 }
 
 #[derive(Serialize)]
@@ -34,19 +36,9 @@ struct Written<'a> {
     interval: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     image: Option<&'a str>,
-}
-
-/// `$XDG_CONFIG_HOME/turing/config.toml`, or `~/.config/turing/config.toml`.
-pub fn path() -> Option<PathBuf> {
-    path_from(env::var_os("XDG_CONFIG_HOME"), env::var_os("HOME"))
-}
-
-fn path_from(xdg: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
-    // The XDG spec says relative values must be ignored.
-    xdg.map(PathBuf::from)
-        .filter(|dir| dir.is_absolute())
-        .or_else(|| home.map(|home| PathBuf::from(home).join(".config")))
-        .map(|dir| dir.join("turing").join("config.toml"))
+    /// A table, so it must come last.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    city: Option<&'a City>,
 }
 
 /// Reads the preferences. A missing file gives the defaults silently.
@@ -110,6 +102,12 @@ pub fn load(path: &Path) -> (Settings, Option<String>) {
             )),
         }
     }
+    if let Some(value) = stored.city {
+        match value.try_into::<City>().ok().filter(City::is_valid) {
+            Some(city) => settings.city = Some(city),
+            None => problems.push("Cidade incompleta ou fora do mapa.".into()),
+        }
+    }
     let warning = (!problems.is_empty()).then(|| {
         format!(
             "{} Usando o padrão nesses itens de {}.",
@@ -137,6 +135,7 @@ pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
         brightness: settings.brightness,
         interval: settings.interval,
         image,
+        city: settings.city.as_ref(),
     })
     .map_err(io::Error::other)?;
     let temporary = path.with_extension("toml.tmp");
@@ -315,6 +314,46 @@ mod tests {
         path
     }
 
+    fn city() -> City {
+        City {
+            name: "Springfield".into(),
+            region: "Ilinóis, EUA".into(),
+            latitude: 39.80172,
+            longitude: -89.64371,
+        }
+    }
+
+    #[test]
+    fn city_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let chosen = Settings {
+            theme: Theme::Estacao,
+            // The picture comes before the city in the file.
+            image: Some(picture(dir.path())),
+            city: Some(city()),
+            ..Settings::default()
+        };
+        save(&path, &chosen).unwrap();
+        assert_eq!(load(&path), (chosen, None));
+        // The command line reads the same file.
+        assert_eq!(City::saved(&path), Some(city()));
+    }
+
+    #[test]
+    fn invalid_city_keeps_the_rest() {
+        for city in [
+            "city = 3",
+            "[city]\nname = \"X\"",
+            "[city]\nname = \"X\"\nregion = \"\"\nlatitude = 139.0\nlongitude = 0.0",
+        ] {
+            let (_dir, path) = file(&format!("brightness = 55\n{city}\n"));
+            let (settings, warning) = load(&path);
+            assert_eq!((settings.brightness, settings.city), (55, None), "{city}");
+            assert!(warning.unwrap().contains("Cidade"), "{city}");
+        }
+    }
+
     #[test]
     fn image_choice_round_trips() {
         let dir = tempfile::tempdir().unwrap();
@@ -457,23 +496,5 @@ mod tests {
                 .contains("Não foi possível salvar")
         );
         assert_eq!(store.keep(changed), None);
-    }
-
-    #[test]
-    fn path_follows_xdg_and_falls_back_to_home() {
-        let expected = |dir: &str| Some(Path::new(dir).join("turing/config.toml"));
-        assert_eq!(
-            path_from(Some("/xdg".into()), Some("/home/u".into())),
-            expected("/xdg")
-        );
-        assert_eq!(
-            path_from(Some("relativo".into()), Some("/home/u".into())),
-            expected("/home/u/.config")
-        );
-        assert_eq!(
-            path_from(None, Some("/home/u".into())),
-            expected("/home/u/.config")
-        );
-        assert_eq!(path_from(None, None), None);
     }
 }

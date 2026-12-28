@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tema de tempo para o LCD</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191715);--ink:light-dark(#161412,#f4f1ec);--soft:light-dark(#57514b,#b9b1a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Cantarell,"Noto Sans",sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:32px 16px 64px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}
+p{margin:0;max-width:62ch;color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 36px}
+button{font:700 16px Cantarell,sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:4px;background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid #2f6bff;outline-offset:3px}
+#g{display:flex;flex-wrap:wrap;gap:40px 36px}
+figure{margin:0;max-width:100%}
+canvas{display:block;max-width:calc(100% - 20px);height:auto;border:10px solid #0c0c0d;border-radius:12px;box-sizing:content-box}
+h2{font-size:22px;line-height:1.2;margin:14px 0 4px}
+figcaption p{font-size:15px}
+
+</style></head><body><main>
+<h1>Tema de tempo para o LCD</h1>
+<p>Cinco ideias no tamanho real da tela. Os números são de exemplo. Troque o tempo para ver como cada tema reage.</p>
+<nav id="n"></nav><div id="g"></div></main>
+<script>{
+const T=Math.PI*2,F='Cantarell,"Noto Sans",sans-serif',M='"Noto Sans Mono",monospace',R='"Noto Serif",serif';
+// hora a hora: de 3 em 3 horas, a partir de agora
+const S={
+ 'Sol de manhã':{k:'sol',clock:'09:10',h:9,t:23,s:24,lo:17,hi:30,p:10,u:58,v:9,dir:'NE',a:45,cond:'Ensolarado',at:'18h',T:[23,28,30,27,23,20,18,17,22],P:[0,0,5,10,5,0,0,0,0],
+  man:['SOL O DIA TODO,','PODE LAVAR ROUPA'],sub:'Máxima de 30° no meio da tarde. Chuva é improvável.'},
+ 'Chuva à tarde':{k:'chuva',clock:'14:20',h:14,t:24,s:26,lo:18,hi:27,p:80,u:86,v:22,dir:'SO',a:225,cond:'Chuva',at:'17h',T:[24,22,20,19,19,18,20,25,27],P:[60,80,70,45,20,10,10,15,20],
+  man:['CHUVA À TARDE,','LEVE GUARDA-CHUVA'],sub:'Pico às 17h, com 80% de chance. Melhora depois das 23h.'},
+ 'Noite limpa':{k:'noite',clock:'21:40',h:21,t:16,s:14,lo:11,hi:24,p:5,u:64,v:6,dir:'S',a:180,cond:'Céu limpo',at:'06h',T:[16,14,12,11,15,20,24,21,17],P:[0,0,0,5,0,0,0,0,0],
+  man:['NOITE ABERTA,','PEGUE UM CASACO'],sub:'Mínima de 11° na madrugada. Céu limpo até amanhã.'}};
+const D=[['Ter',29,18,20,'sol'],['Qua',26,17,65,'chuva'],['Qui',27,16,30,'nuvem']];
+const tx=(c,s,x,y,z,col,al='left',f=F,w=700)=>{c.font=`${w} ${z}px ${f}`;c.textAlign=al;c.fillStyle=col;c.fillText(s,x,y)};
+const box=(c,x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+const disc=(c,x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,T);c.fill()};
+const ring=(c,x,y,r,col,w,a=0,b=T)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.arc(x,y,r,a,b);c.stroke()};
+const poly=(c,p,col)=>{c.fillStyle=col;c.beginPath();p.forEach(q=>c.lineTo(...q));c.closePath();c.fill()};
+const line=(c,p,col,w=2)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();p.forEach(q=>c.lineTo(...q));c.stroke()};
+const grad=(c,y0,y1,a,b)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+const hh=h=>String(h%24).padStart(2,'0')+'h';
+const cloud=(c,x,y,z,col)=>{disc(c,x-22*z,y,14*z,col);disc(c,x,y-9*z,20*z,col);disc(c,x+22*z,y-1*z,15*z,col);box(c,x-34*z,y-2*z,70*z,16*z,col,8*z)};
+const icon=(c,k,x,y,z,ink,acc)=>{
+ if(k=='sol'){disc(c,x,y,11*z,acc);for(let i=0;i<8;i++){const a=i*T/8;line(c,[[x+Math.cos(a)*15*z,y+Math.sin(a)*15*z],[x+Math.cos(a)*20*z,y+Math.sin(a)*20*z]],acc,2.5*z)}}
+ else if(k=='noite'){c.fillStyle=acc;c.beginPath();c.arc(x,y,14*z,.9,.9+Math.PI);c.arc(x+5*z,y-6*z,14.5*z,.9+Math.PI*.96,.9+Math.PI*.04,true);c.fill()}
+ else{cloud(c,x,y-3*z,.5*z,ink);if(k=='chuva')[-10,0,10].forEach(q=>line(c,[[x+q*z,y+8*z],[x+(q-4)*z,y+17*z]],acc,2.5*z))}};
+
+function janela(c,d){
+ const [a,b,h1,h2]={sol:['#3d9be0','#bfe6f5','#4f9e58','#2f7a45'],chuva:['#46586a','#8c9ba6','#3f6457','#2a4a42'],noite:['#0a1233','#34406f','#1d3148','#121f33']}[d.k];
+ box(c,0,0,320,480,grad(c,0,360,a,b));
+ if(d.k=='sol'){disc(c,244,86,44,'#fff3b055');disc(c,244,86,32,'#ffd84a');cloud(c,256,196,.9,'#ffffffdd')}
+ if(d.k=='noite'){[[40,50],[90,96],[150,40],[200,130],[280,170],[36,180],[120,215],[296,40],[180,250],[70,255]].forEach(([x,y],i)=>disc(c,x,y,1.2+i%3*.6,'#fff'));icon(c,'noite',244,86,2.4,'','#f6ecc0')}
+ if(d.k=='chuva'){cloud(c,70,66,1.5,'#33424f');cloud(c,230,82,1.9,'#3b4b59')}
+ c.fillStyle=h1;c.beginPath();c.moveTo(0,320);c.bezierCurveTo(90,265,180,330,320,285);c.lineTo(320,400);c.lineTo(0,400);c.fill();
+ c.fillStyle=h2;c.beginPath();c.moveTo(0,350);c.bezierCurveTo(110,325,200,365,320,330);c.lineTo(320,400);c.lineTo(0,400);c.fill();
+ box(c,226,308,40,32,d.k=='noite'?'#26334a':'#e9dcc4');poly(c,[[220,310],[246,288],[272,310]],d.k=='noite'?'#3d2b38':'#a8452f');box(c,240,317,12,12,d.k=='sol'?'#6d8ea3':'#ffcf5a');
+ if(d.k=='chuva')for(let i=0;i<48;i++){const x=(i%8)*42+(i*29)%23,y=112+(i>>3)*41+(i*17)%31;line(c,[[x,y],[x-5,y+15]],'#d5e6f088',1.6)}
+ tx(c,d.t+'°',22,196,104,'#fff');tx(c,d.cond,26,230,25,'#fff');
+ box(c,154,0,0,0,'#fff');box(c,0,0,320,10,'#efe6d6');box(c,0,0,10,372,'#efe6d6');box(c,310,0,10,372,'#efe6d6');
+ tx(c,d.clock,24,44,26,'#fff');
+ box(c,0,362,320,118,'#efe6d6');box(c,0,362,320,6,'#cdbfa6');
+ box(c,20,382,280,34,'#cfdde2',6);c.save();c.beginPath();c.roundRect(20,382,280,34,6);c.clip();box(c,20,382,280*d.p/100,34,'#3f97cf');c.restore();
+ tx(c,'Chuva',30,406,19,'#17303f');tx(c,d.p+'%',290,407,23,'#17303f','right');
+ [['Sensação',d.s+'°'],['Mín / máx',d.lo+'° / '+d.hi+'°'],['Umidade',d.u+'%'],['Vento',d.v+' km/h']].forEach(([n,v],i)=>{const x=[20,88,172,240][i];tx(c,n,x,440,14,'#6b5f4d');tx(c,v,x,462,16,'#2c251b')});
+}
+function estacao(c,d){
+ box(c,0,0,480,320,'#4a2a1a');for(let i=0;i<9;i++)box(c,0,i*36+34,480,2,'#3b2013');
+ const brass='#c99a3e',dk='#7a5a1f',ivory='#f6eed8',ink='#2a2118';
+ const dial=(x,y,r)=>{disc(c,x+2,y+3,r+9,'#0006');disc(c,x,y,r+8,brass);disc(c,x,y,r+3,dk);disc(c,x,y,r,ivory)};
+ box(c,16,14,84,292,brass,14);box(c,22,20,72,280,ivory,10);
+ for(let t=0;t<=40;t+=5){const y=246-t*4.9;line(c,[[60,y],[t%10?66:69,y]],ink,t%10?1.2:2);if(t%10==0)tx(c,t,90,y+5,13,ink,'right')}
+ box(c,42,42,14,216,'#d9cfb6',7);disc(c,49,268,17,'#c4262b');box(c,45,246-d.t*4.9,8,d.t*4.9+20,'#c4262b');
+ dial(196,96,76);
+ for(let i=0;i<=10;i++){const a=(135+i*27)*T/360;line(c,[[196+Math.cos(a)*64,96+Math.sin(a)*64],[196+Math.cos(a)*73,96+Math.sin(a)*73]],ink,i%5?1.5:3)}
+ tx(c,'Umidade',196,164,14,ink,'center');tx(c,d.u+'%',196,148,25,ink,'center');
+ {const a=(135+d.u*2.7)*T/360;line(c,[[196,96],[196+Math.cos(a)*60,96+Math.sin(a)*60]],'#c4262b',4);disc(c,196,96,7,dk)}
+ dial(196,242,58);[['N',0,-40],['S',0,51],['L',45,5],['O',-45,5]].forEach(([s,x,y])=>tx(c,s,196+x,242+y,15,ink,'center'));
+ c.save();c.translate(196,242);c.rotate(d.a*T/360);poly(c,[[0,-34],[8,0],[-8,0]],'#c4262b');poly(c,[[0,34],[8,0],[-8,0]],'#8d8371');c.restore();disc(c,196,242,5,dk);
+ box(c,300,14,72,292,brass,12);box(c,308,22,56,276,'#e4ecec',8);c.save();c.beginPath();c.roundRect(308,22,56,276,8);c.clip();box(c,308,298-240*d.p/100,56,276,'#4a9fce');c.restore();
+ for(let i=1;i<9;i++)line(c,[[350,298-i*24],[364,298-i*24]],ink,1.5);
+ tx(c,d.p+'%',336,54,20,ink,'center');tx(c,'Chuva',336,36,13,ink,'center');
+ tx(c,d.clock,468,44,25,ivory,'right');tx(c,d.t+'°',468,108,50,'#ffd98a','right');tx(c,d.cond,468,138,16,ivory,'right');
+ [['Sensação',d.s+'°'],['Mín / máx',d.lo+'° / '+d.hi+'°'],['Vento '+d.dir,d.v+' km/h']].forEach(([n,v],i)=>{const y=178+i*48;tx(c,n,468,y,14,'#d9b98c','right');tx(c,v,468,y+21,19,ivory,'right')});
+}
+function linha(c,d){
+ box(c,0,0,480,320,'#10212b');const ac='#ffb84d',wa='#4cb8e8';
+ tx(c,d.t+'°',16,72,68,'#fff');icon(c,d.k,166,40,1.25,'#dbe6ea',d.k=='chuva'?wa:ac);tx(c,d.cond,198,38,22,'#fff');tx(c,`Sensação ${d.s}°`,198,64,17,'#a9c0ca');
+ tx(c,d.clock,464,38,26,'#fff','right');tx(c,`${d.lo}° a ${d.hi}°`,464,64,17,'#a9c0ca','right');
+ const X=i=>30+i*52.5,Y=t=>182-(t-d.lo)/(d.hi-d.lo)*62;
+ const pts=d.T.map((t,i)=>[X(i),Y(t)]);
+ const path=()=>{c.moveTo(...pts[0]);for(let i=1;i<pts.length;i++){const m=(pts[i-1][0]+pts[i][0])/2;c.bezierCurveTo(m,pts[i-1][1],m,pts[i][1],...pts[i])}};
+ c.beginPath();path();c.lineTo(X(8),196);c.lineTo(X(0),196);c.closePath();c.fillStyle='#ffb84d26';c.fill();c.beginPath();path();c.strokeStyle=ac;c.lineWidth=4;c.stroke();
+ pts.forEach(([x,y],i)=>{if(i%2==0){disc(c,x,y,4,ac);tx(c,d.T[i]+'°',x,y-11,16,'#fff','center')}});disc(c,...pts[0],8,'#fff');disc(c,...pts[0],5,ac);
+ line(c,[[14,258],[466,258]],'#35505d',1.5);
+ d.P.forEach((p,i)=>{const h=Math.max(2,p*.46);box(c,X(i)-15,258-h,30,h,p>=50?wa:'#2f7596',3);tx(c,i?hh(d.h+i*3):'agora',X(i),276,14,i?'#a9c0ca':'#fff','center')});
+ tx(c,d.p>=30?`Chuva: ${d.p}% às ${d.at}`:`Sem chuva à vista (${d.p}%)`,16,307,20,d.p>=30?wa:'#fff');
+ tx(c,`Umidade ${d.u}%   Vento ${d.v} km/h`,464,306,15,'#a9c0ca','right');
+}
+function embarque(c,d){
+ box(c,0,0,320,480,'#1c1f22');box(c,0,0,320,50,'#ffcf21');tx(c,'Tempo',14,34,25,'#1a1a1a');tx(c,d.clock,306,35,27,'#1a1a1a','right');
+ const flap=(s,x,y,w,h,z,col='#fff')=>{[...s].forEach((q,i)=>{const X=x+i*(w+2);box(c,X,y,w,h,'#0b0d0f',3);box(c,X,y,w,h/2,'#23272c',3);tx(c,q,X+w/2,y+h*.5+z*.36,z,col,'center',M,800);box(c,X,y+h/2-.5,w,1,'#0009')})};
+ flap(d.t+'°',14,62,44,72,54,'#ffcf21');
+ tx(c,d.cond,160,84,21,'#fff');tx(c,`Sensação ${d.s}°`,160,108,16,'#aab2b8');tx(c,`${d.lo}° a ${d.hi}°`,160,130,16,'#aab2b8');
+ tx(c,'Hora',14,162,14,'#aab2b8');tx(c,'Tempo',78,162,14,'#aab2b8');tx(c,'Chuva',184,162,14,'#aab2b8');tx(c,'Temp.',252,162,14,'#aab2b8');
+ for(let i=0;i<6;i++){const y=170+i*42,h=(d.h+i*3)%24,p=d.P[i],n=h<6||h>=18;const s=p>=40?'CHUVA':p>=15?'NUVEM':n?'LIMPO':'SOL';
+  flap(String(h).padStart(2,'0')+'H',14,y,18,33,19);flap(s.padEnd(5),78,y,18,33,19,p>=40?'#6cc7f5':'#fff');flap((p+'%').padStart(3),184,y,18,33,19,p>=40?'#6cc7f5':'#fff');flap((d.T[i]+'°').padStart(3),252,y,16,33,19)}
+ box(c,0,430,320,50,'#0f1113');tx(c,`Umidade ${d.u}%`,14,461,18,'#ffcf21');tx(c,`Vento ${d.v} km/h ${d.dir}`,306,461,18,'#ffcf21','right');
+}
+function boletim(c,d){
+ const ink='#1d1a16',sf='#5b5347';box(c,0,0,320,480,'#f1ead9');
+ tx(c,'O Boletim',160,40,36,ink,'center',R,900);line(c,[[14,50],[306,50]],ink,3);line(c,[[14,55],[306,55]],ink,1);
+ tx(c,'Segunda, 28 de dezembro',14,72,13,sf,'left',R,500);tx(c,d.clock,306,73,16,ink,'right',R,700);line(c,[[14,80],[306,80]],ink,1);
+ d.man.forEach((s,i)=>{let z=30;do{c.font=`900 ${z}px ${R}`;z-=.5}while(c.measureText(s).width>292);tx(c,s,14,110+i*30,z,ink,'left',R,900)});
+ c.save();c.beginPath();c.rect(14,152,150,122);c.clip();box(c,14,152,150,122,d.k=='noite'?ink:'#e2d8c1');const fg=d.k=='noite'?'#f1ead9':ink;
+ for(let y=156;y<240;y+=d.k=='chuva'?4:8)line(c,[[14,y],[164,y]],fg+'66',1);
+ if(d.k=='chuva'){cloud(c,88,190,1.3,ink);for(let i=0;i<22;i++){const x=20+(i*37)%150,y=212+(i*17)%32;line(c,[[x,y],[x-4,y+11]],ink,1.5)}}else if(d.k=='sol'){disc(c,89,198,40,'#e2d8c1');icon(c,'sol',89,198,1.9,ink,ink)}else icon(c,'noite',89,196,2.4,'',fg);
+ poly(c,[[14,274],[14,252],[50,244],[50,232],[62,222],[74,232],[74,246],[110,240],[164,254],[164,274]],d.k=='noite'?'#6a6254':ink);c.restore();c.strokeStyle=ink;c.lineWidth=1.5;c.strokeRect(14,152,150,122);
+ tx(c,d.t+'°',306,206,64,ink,'right',R,900);tx(c,`Sensação ${d.s}°`,306,230,16,sf,'right',R,600);tx(c,`${d.lo}° a ${d.hi}°`,306,252,16,sf,'right',R,600);tx(c,`Chuva ${d.p}%`,306,274,19,ink,'right',R,800);
+ {let l='',y=296;c.font=`500 15px ${R}`;d.sub.split(' ').forEach(w=>{c.font=`500 15px ${R}`;if(c.measureText(l+w).width>288){tx(c,l,14,y,15,ink,'left',R,500);y+=19;l=''}l+=w+' '});tx(c,l,14,y,15,ink,'left',R,500)}
+ line(c,[[14,328],[306,328]],ink,1);
+ D.forEach(([n,h,l,p,k],i)=>{const x=62+i*98;if(i)line(c,[[x-49,336],[x-49,436]],ink,1);tx(c,n,x,350,17,ink,'center',R,800);icon(c,k,x,378,.95,ink,ink);tx(c,`${l}° / ${h}°`,x,416,16,ink,'center',R,700);tx(c,`chuva ${p}%`,x,434,13,sf,'center',R,600)});
+ line(c,[[14,444],[306,444]],ink,3);tx(c,`Umidade ${d.u}%`,14,466,15,ink,'left',R,700);tx(c,`Vento ${d.v} km/h ${d.dir}`,306,466,15,ink,'right',R,700);
+}
+const I=[[janela,320,480,'1. Janela','A paisagem acompanha o tempo e a hora. A barra no parapeito enche com a chance de chuva.'],
+ [boletim,320,480,'5. Boletim','A manchete sai dos dados. Embaixo, a previsão dos próximos três dias.'],
+ [embarque,320,480,'4. Embarque','Um painel de aeroporto com as próximas 15 horas, linha por linha.'],
+ [linha,480,320,'3. Linha do dia','A curva é a temperatura das próximas 24 horas. As barras são a chance de chuva.'],
+ [estacao,480,320,'2. Estação','Termômetro, umidade, direção do vento e um pluviômetro para a chance de chuva.']].sort((a,b)=>a[3]<b[3]?-1:1);
+const g=document.getElementById('g'),n=document.getElementById('n'),cs=I.map(([f,w,h,t,p])=>{const e=document.createElement('figure');e.style.width=w+20+'px';e.innerHTML=`<canvas width="${w*2}" height="${h*2}" style="width:${w}px" role="img" aria-label="${t}"></canvas><figcaption><h2>${t}</h2><p>${p}</p></figcaption>`;g.append(e);return e.firstChild});
+const show=k=>{I.forEach(([f],i)=>{const c=cs[i].getContext('2d');c.setTransform(2,0,0,2,0,0);f(c,S[k])});[...n.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent==k))};
+Object.keys(S).forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>show(k);n.append(b)});
+const ks=Object.keys(S),ini=ks[+location.hash.slice(1)]||ks[1];show(ini);document.fonts.ready.then(()=>show(ini));
+}</script></body></html>
