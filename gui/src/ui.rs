@@ -579,6 +579,8 @@ fn description(theme: Theme) -> &'static str {
         Theme::Estacao => "O tempo na sua cidade. Gire a tela 90° para a esquerda.",
         Theme::Linha => "As próximas 24 horas. Gire a tela 90° para a esquerda.",
         Theme::Boletim => "O tempo numa primeira página de jornal.",
+        Theme::Focas => "Seus contêineres do Podman, em focas.",
+        Theme::Quadro => "Seus contêineres do Podman, num quadro de luz.",
     }
 }
 
@@ -699,28 +701,28 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
         painter.layout(description(theme).into(), font, muted, width)
     };
     // Whether it is a list, the columns, the size of a card and the height of its miniature.
-    let arrange = |short: bool, smallest: f32| {
+    let arrange = |short: bool, smallest: f32, pad: f32| {
         let count = Theme::ALL.len();
         if !short && width < 340. {
             let rows = count as f32;
-            let room = (height - GAP * (rows - 1.)) / rows - PAD * 2.;
+            let room = (height - GAP * (rows - 1.)) / rows - pad * 2.;
             let thumb = room.clamp(40., 120.);
-            return (true, 1, vec2(width, thumb + PAD * 2.), thumb);
+            return (true, 1, vec2(width, thumb + pad * 2.), thumb);
         }
         let measure = |columns: usize| {
             let rows = count.div_ceil(columns) as f32;
             let columns = columns as f32;
             let cell = ((width - GAP * (columns - 1.)) / columns).min(260.);
-            let words = Theme::ALL.map(|theme| describe(theme, cell - PAD * 2.).size().y);
+            let words = Theme::ALL.map(|theme| describe(theme, cell - pad * 2.).size().y);
             let words = if short {
                 0.
             } else {
                 words.into_iter().fold(0., f32::max) + 2.
             };
             let label = NAME + 6. + words;
-            let room = (height - GAP * (rows - 1.)) / rows - PAD * 2. - label;
-            let thumb = room.clamp(smallest, 320.).min((cell - PAD * 2.) * 1.5);
-            (vec2(cell, thumb + label + PAD * 2.), thumb)
+            let room = (height - GAP * (rows - 1.)) / rows - pad * 2. - label;
+            let thumb = room.clamp(smallest, 320.).min((cell - pad * 2.) * 1.5);
+            (vec2(cell, thumb + label + pad * 2.), thumb)
         };
         // The number of columns that gives the largest miniatures without squeezing the words.
         let least = if short { 80. } else { 150. };
@@ -738,15 +740,16 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
         cell.y * rows + GAP * (rows - 1.) <= height
     };
     // Without room for the descriptions only the names stay, so every theme is in sight.
-    let short = height < 300. || !fits(arrange(false, 40.));
+    let short = height < 300. || !fits(arrange(false, 40., PAD));
     let name_font = FontId::proportional(if short { 13. } else { 15. });
-    let (list, columns, cell, thumb) =
-        if short && !fits(arrange(true, 40.)) && fits(arrange(true, 28.)) {
-            // Small miniatures are better than a theme out of sight.
-            arrange(true, 28.)
-        } else {
-            arrange(short, 40.)
-        };
+    // Small miniatures, and then thin margins, are better than a theme out of sight.
+    let tight = [(40., PAD), (28., PAD), (28., PAD / 2.)];
+    let (smallest, pad) = tight
+        .into_iter()
+        .find(|(smallest, pad)| fits(arrange(short, *smallest, *pad)))
+        .filter(|_| short)
+        .unwrap_or(tight[0]);
+    let (list, columns, cell, thumb) = arrange(short, smallest, pad);
     let rows = Theme::ALL.len().div_ceil(columns) as f32;
     let (area, _) = ui.allocate_exact_size(
         vec2(width, cell.y * rows + GAP * (rows - 1.)),
@@ -755,7 +758,7 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
     for (index, theme) in Theme::ALL.into_iter().enumerate() {
         let place = vec2((index % columns) as f32, (index / columns) as f32);
         let area = Rect::from_min_size(area.min + place * (cell + Vec2::splat(GAP)), cell);
-        let inner = area.shrink(PAD);
+        let inner = area.shrink(pad);
         let mut response = ui
             .interact(area, ui.scope_id().with(theme.name()), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);

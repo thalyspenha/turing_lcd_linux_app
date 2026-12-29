@@ -6,6 +6,7 @@ pub mod palette;
 pub mod panel;
 pub mod partial;
 pub mod picture;
+pub mod podman;
 pub mod preferences;
 pub mod scene;
 pub mod show;

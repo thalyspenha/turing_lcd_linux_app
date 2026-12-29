@@ -17,6 +17,8 @@ pub enum Theme {
     Estacao,
     Linha,
     Boletim,
+    Focas,
+    Quadro,
 }
 
 impl std::str::FromStr for Theme {
@@ -37,8 +39,10 @@ impl std::str::FromStr for Theme {
             "estacao" | "estação" => Ok(Self::Estacao),
             "linha" | "linha do dia" => Ok(Self::Linha),
             "boletim" => Ok(Self::Boletim),
+            "focas" => Ok(Self::Focas),
+            "quadro" | "quadro de luz" => Ok(Self::Quadro),
             _ => Err(format!(
-                "Tema desconhecido: {name}. Use sistema, terminal, sprite, batman, ampulhetas, cupom, cassete, planta, estacao, linha ou boletim."
+                "Tema desconhecido: {name}. Use sistema, terminal, sprite, batman, ampulhetas, cupom, cassete, planta, estacao, linha, boletim, focas ou quadro."
             )),
         }
     }
@@ -46,7 +50,7 @@ impl std::str::FromStr for Theme {
 
 impl Theme {
     /// Every theme in the order the window shows them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::System,
         Self::Terminal,
         Self::Sprite,
@@ -58,6 +62,8 @@ impl Theme {
         Self::Estacao,
         Self::Linha,
         Self::Boletim,
+        Self::Focas,
+        Self::Quadro,
     ];
 
     pub fn name(self) -> &'static str {
@@ -73,6 +79,8 @@ impl Theme {
             Self::Estacao => "Estação",
             Self::Linha => "Linha do dia",
             Self::Boletim => "Boletim",
+            Self::Focas => "Focas",
+            Self::Quadro => "Quadro de luz",
         }
     }
 
@@ -94,6 +102,11 @@ impl Theme {
         matches!(self, Self::Estacao | Self::Linha | Self::Boletim)
     }
 
+    /// Whether the theme is about containers, so Podman must be asked.
+    pub fn shows_containers(self) -> bool {
+        matches!(self, Self::Focas | Self::Quadro)
+    }
+
     pub fn palette(self) -> Palette {
         match self {
             // The ones after System have their own colors and only borrow this one as a filler.
@@ -105,7 +118,9 @@ impl Theme {
             | Self::Planta
             | Self::Estacao
             | Self::Linha
-            | Self::Boletim => Palette::omarchy(),
+            | Self::Boletim
+            | Self::Focas
+            | Self::Quadro => Palette::omarchy(),
             Self::Batman => Palette {
                 background: 0x080e18,
                 foreground: 0xeaf3ff,

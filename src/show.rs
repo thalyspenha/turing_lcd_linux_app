@@ -157,6 +157,7 @@ mod tests {
             memory: "8.0 GiB".into(),
             cpu_temp: "50°C".into(),
             gpu_temp: "40°C".into(),
+            memory_total: 0,
         }
     }
 

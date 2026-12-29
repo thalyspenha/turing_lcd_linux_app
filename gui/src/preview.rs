@@ -16,7 +16,9 @@ use turing::{
     palette::Theme,
     panel,
     partial::Painter,
-    picture, scene,
+    picture,
+    podman::{self, Podman},
+    scene,
     show::{self, Show},
     sprite::{self, Mood, Sprites},
     usage::{self, Folders, Usage, Watcher},
@@ -28,7 +30,7 @@ use turing::{
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Themes that fill the LCD with a panel without sprite animation.
-pub const PANELS: [Theme; 10] = [
+pub const PANELS: [Theme; 12] = [
     Theme::System,
     Theme::Terminal,
     Theme::Batman,
@@ -39,6 +41,8 @@ pub const PANELS: [Theme; 10] = [
     Theme::Estacao,
     Theme::Linha,
     Theme::Boletim,
+    Theme::Focas,
+    Theme::Quadro,
 ];
 
 struct Frame {
@@ -243,6 +247,10 @@ pub struct Preview {
     forecast: Option<Arc<weather::Watcher>>,
     /// The city and whether it is being watched, as last told to `forecast`.
     watched: (Option<City>, bool),
+    /// Shared with the worker, like `forecast`.
+    containers: Option<Arc<podman::Watcher>>,
+    /// Whether the containers are being watched, as last told to `containers`.
+    counted: bool,
     window: bool,
     worker: Option<thread::JoinHandle<()>>,
 }
@@ -265,6 +273,7 @@ impl Preview {
             sprite::folder(),
             Folders::from_env(),
             forecast,
+            Some(podman::Watcher::start(podman::ask)),
         )
     }
 
@@ -279,7 +288,7 @@ impl Preview {
         open: impl Fn(u8) -> std::io::Result<File> + Send + 'static,
         sprites: Option<PathBuf>,
     ) -> Self {
-        Self::start(open, sprites, None, None)
+        Self::start(open, sprites, None, None, None)
     }
 
     fn start(
@@ -287,9 +296,12 @@ impl Preview {
         sprites: Option<PathBuf>,
         records: Option<Folders>,
         forecast: Option<weather::Watcher>,
+        containers: Option<podman::Watcher>,
     ) -> Self {
         let forecast = forecast.map(Arc::new);
         let answers = forecast.clone();
+        let containers = containers.map(Arc::new);
+        let seals = containers.clone();
         let (request, commands) = mpsc::channel();
         let (notify, events) = mpsc::channel();
         let (reject, rejections) = mpsc::channel();
@@ -307,6 +319,10 @@ impl Preview {
             };
             let weather = || {
                 let latest = answers.as_ref().map(|forecast| forecast.latest());
+                latest.unwrap_or_default()
+            };
+            let podman = || {
+                let latest = seals.as_ref().map(|containers| containers.latest());
                 latest.unwrap_or_default()
             };
             let mut port = None;
@@ -478,7 +494,7 @@ impl Preview {
                             report(Transmission::Failed(format!("Envio interrompido: {error}")));
                         }
                         if let Some(stats) = &reading {
-                            waiting = draw_panels(stats, &usage(), &weather())?;
+                            waiting = draw_panels(stats, &usage(), &weather(), &podman())?;
                         }
                         Ok(Frame {
                             panels: std::mem::take(&mut waiting),
@@ -521,9 +537,11 @@ impl Preview {
                 let result = sample(&mut cpu).and_then(|stats| {
                     let mut images = Vec::with_capacity(PANELS.len());
                     let (usage, weather, now) = (usage(), weather(), usage::now());
+                    let podman = podman();
                     for each in PANELS {
-                        let mut surface = panel::draw_theme(&stats, &usage, &weather, now, each)
-                            .map_err(|e| e.to_string())?;
+                        let mut surface =
+                            panel::draw_theme(&stats, &usage, &weather, &podman, now, each)
+                                .map_err(|e| e.to_string())?;
                         images.push(render(&mut surface)?);
                         if each == theme && !showing {
                             send(&mut port, &mut surface);
@@ -574,6 +592,8 @@ impl Preview {
             repaint,
             forecast,
             watched: (None, false),
+            containers,
+            counted: false,
             window: false,
             worker: Some(worker),
         }
@@ -595,11 +615,18 @@ impl Preview {
         self.set_brightness(settings.brightness);
         self.set_interval(settings.interval);
         self.settings.city.clone_from(&settings.city);
-        self.watch_weather();
+        self.watch();
     }
 
-    /// Asks about the weather only while someone can see it.
-    fn watch_weather(&mut self) {
+    /// Asks about the weather and the containers only while someone can see them.
+    fn watch(&mut self) {
+        let counted = watches_containers(&self.settings, self.window);
+        if self.counted != counted {
+            self.counted = counted;
+            if let Some(containers) = &self.containers {
+                containers.set(counted);
+            }
+        }
         let active = watches_weather(&self.settings, self.window);
         if self.watched.1 == active && self.watched.0 == self.settings.city {
             return;
@@ -746,7 +773,7 @@ impl Preview {
     pub fn attach(&mut self, ctx: &egui::Context) {
         self.repaint.set(ctx.clone());
         self.window = true;
-        self.watch_weather();
+        self.watch();
         self.forget_textures();
         let latest = &mut self.latest;
         latest.new_panels = !latest.panels.is_empty();
@@ -760,7 +787,7 @@ impl Preview {
     pub fn detach(&mut self) {
         self.repaint.clear();
         self.window = false;
-        self.watch_weather();
+        self.watch();
         self.forget_textures();
     }
 
@@ -790,7 +817,7 @@ impl Preview {
             self.reject_theme(rejection);
         }
         // A rejected picture or theme may have brought another one back.
-        self.watch_weather();
+        self.watch();
         match self.frames.try_recv() {
             Ok((frame, status)) => {
                 self.usb = Some(status);
@@ -900,6 +927,11 @@ fn watches_weather(settings: &Settings, window: bool) -> bool {
     window || (settings.theme.shows_weather() && !settings.show_image)
 }
 
+/// Whether someone can see the containers, by the same rule.
+fn watches_containers(settings: &Settings, window: bool) -> bool {
+    window || (settings.theme.shows_containers() && !settings.show_image)
+}
+
 fn load_sprites(folder: Option<&Path>) -> Result<Sprites, String> {
     Sprites::load(folder.ok_or("Pasta de sprites indisponível: defina HOME.")?)
 }
@@ -908,12 +940,13 @@ fn draw_panels(
     stats: &metrics::Stats,
     usage: &Usage,
     weather: &Weather,
+    podman: &Podman,
 ) -> Result<Vec<ColorImage>, String> {
     let now = usage::now();
     PANELS
         .iter()
         .map(|theme| {
-            let surface = panel::draw_theme(stats, usage, weather, now, *theme);
+            let surface = panel::draw_theme(stats, usage, weather, podman, now, *theme);
             render(&mut surface.map_err(|e| e.to_string())?)
         })
         .collect()
@@ -1459,6 +1492,7 @@ pub(crate) mod tests {
             memory: "8.1 GiB".into(),
             cpu_temp: "60°C".into(),
             gpu_temp: "55°C".into(),
+            memory_total: 0,
         };
         let palette = Palette::default();
         let mut png = Vec::new();
@@ -1745,7 +1779,9 @@ pub(crate) mod tests {
     fn themes_without_seconds_send_nothing_while_nothing_changes() {
         // Side by side, since most of this test is waiting.
         thread::scope(|scope| {
-            let quiet = |theme: &Theme| theme.shows_usage() || theme.shows_weather();
+            let quiet = |theme: &Theme| {
+                theme.shows_usage() || theme.shows_weather() || theme.shows_containers()
+            };
             for theme in PANELS.into_iter().filter(quiet) {
                 scope.spawn(move || quiet_while_nothing_changes(theme));
             }
@@ -1774,6 +1810,7 @@ pub(crate) mod tests {
             None,
             None,
             Some(forecast),
+            None,
         );
         let quiet = || questions.recv_timeout(Duration::from_millis(150)).is_err();
         let question = || questions.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -1806,6 +1843,54 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn containers_are_read_only_when_visible_and_reach_the_miniature() {
+        let (asked, questions) = mpsc::channel();
+        let containers = podman::Watcher::start(move |_| {
+            let _ = asked.send(());
+            Ok(r#"[{"Id":"a","Names":["a"],"State":"exited","Status":"","ExitCode":0}]"#.into())
+        });
+        let mut preview = Preview::start(
+            |_| Err(std::io::Error::other("sem porta")),
+            None,
+            None,
+            None,
+            Some(containers),
+        );
+        let mut settings = Settings::default();
+        preview.apply(&settings);
+        let quiet = questions.recv_timeout(Duration::from_millis(150)).is_err();
+        assert!(quiet, "sem ninguém olhando");
+        settings.theme = Theme::Focas;
+        settings.show_image = true;
+        assert!(!watches_containers(&settings, false) && watches_containers(&settings, true));
+        settings.show_image = false;
+        preview.apply(&settings);
+        questions.recv_timeout(Duration::from_secs(5)).unwrap();
+        settings.theme = Theme::Terminal;
+        preview.apply(&settings);
+        assert!(!preview.counted, "tema sem contêineres");
+        // The window shows the miniature of every theme.
+        let ctx = egui::Context::default();
+        preview.attach(&ctx);
+        assert!(preview.counted);
+        // The ice of the first seal, where the open water is until the answer.
+        let index = PANELS.iter().position(|t| *t == Theme::Focas).unwrap();
+        let limit = Instant::now() + Duration::from_secs(10);
+        loop {
+            preview.update(&ctx);
+            let ice = Color32::from_rgb(0xe9, 0xf4, 0xf6);
+            let panel = preview.latest.panels.get(index);
+            if panel.is_some_and(|image| image[(80, 147)] == ice) {
+                break;
+            }
+            assert!(Instant::now() < limit, "a foca não apareceu");
+            thread::sleep(Duration::from_millis(20));
+        }
+        preview.detach();
+        assert!(!preview.counted, "janela fechada");
+    }
+
+    #[test]
     fn weather_answer_reaches_the_miniature() {
         let dir = tempfile::tempdir().unwrap();
         let (release, answers) = mpsc::channel::<()>();
@@ -1822,6 +1907,7 @@ pub(crate) mod tests {
             None,
             None,
             Some(forecast),
+            None,
         );
         let ctx = egui::Context::default();
         preview.attach(&ctx);

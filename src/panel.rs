@@ -1,5 +1,6 @@
 use crate::metrics::Stats;
 use crate::palette::{Palette, Theme};
+use crate::podman::Podman;
 use crate::usage::Usage;
 use crate::weather::Weather;
 mod ampulhetas;
@@ -7,10 +8,13 @@ mod batman;
 mod boletim;
 mod canvas;
 mod cassete;
+mod containers;
 mod cupom;
 mod estacao;
+mod focas;
 mod linha;
 mod planta;
+mod quadro;
 use cairo::{Context, FontSlant, FontWeight, Format, ImageSurface};
 use std::sync::{Mutex, PoisonError};
 
@@ -25,12 +29,13 @@ pub(crate) fn percentage(value: Option<u64>) -> String {
 /// can come out with slightly different letters, so they take turns.
 static DRAWING: Mutex<()> = Mutex::new(());
 
-/// Draws a theme. Only the ones about Claude and Codex look at `usage`, and only the ones about
-/// the weather look at `weather`.
+/// Draws a theme. Only the ones about Claude and Codex look at `usage`, only the ones about the
+/// weather look at `weather`, and only the ones about containers look at `podman`.
 pub fn draw_theme(
     stats: &Stats,
     usage: &Usage,
     weather: &Weather,
+    podman: &Podman,
     now: i64,
     theme: Theme,
 ) -> Result<ImageSurface, cairo::Error> {
@@ -44,6 +49,8 @@ pub fn draw_theme(
         Theme::Estacao => estacao::draw(&stats.clock, weather, now),
         Theme::Linha => linha::draw(&stats.clock, weather, now),
         Theme::Boletim => boletim::draw(&stats.clock, weather, now),
+        Theme::Focas => focas::draw(&stats.clock, podman),
+        Theme::Quadro => quadro::draw(stats, podman),
         Theme::Cupom => cupom::draw(&stats.clock, usage, now),
         _ => metrics(stats, &palette),
     }
@@ -125,6 +132,7 @@ fn panel_without_amd_sensors() -> Result<(), Box<dyn std::error::Error>> {
         memory: "12.0 GiB".into(),
         cpu_temp: String::new(),
         gpu_temp: String::new(),
+        memory_total: 0,
     };
     assert_eq!(percentage(stats.gpu), "--");
     assert_eq!(percentage(Some(0)), "0%");
@@ -165,10 +173,18 @@ fn panels_drawn_at_the_same_time_come_out_equal() {
             memory: "12.0 GiB".into(),
             cpu_temp: String::new(),
             gpu_temp: String::new(),
+            memory_total: 0,
         };
         Theme::ALL.map(|theme| {
-            let mut frame =
-                draw_theme(&stats, &Usage::default(), &Weather::default(), 0, theme).unwrap();
+            let mut frame = draw_theme(
+                &stats,
+                &Usage::default(),
+                &Weather::default(),
+                &Podman::default(),
+                0,
+                theme,
+            )
+            .unwrap();
             frame.data().unwrap().to_vec()
         })
     };
@@ -195,12 +211,20 @@ mod probe {
             memory: "12.0 GiB".into(),
             cpu_temp: "58°C".into(),
             gpu_temp: "55°C".into(),
+            memory_total: 0,
         }
     }
 
     pub fn pixels(stats: &Stats, theme: Theme) -> Vec<u32> {
-        let mut frame =
-            draw_theme(stats, &Usage::default(), &Weather::default(), 0, theme).unwrap();
+        let mut frame = draw_theme(
+            stats,
+            &Usage::default(),
+            &Weather::default(),
+            &Podman::default(),
+            0,
+            theme,
+        )
+        .unwrap();
         let data = frame.data().unwrap();
         let words = data.as_chunks::<4>().0.iter();
         words.map(|p| u32::from_ne_bytes(*p) & 0xffffff).collect()

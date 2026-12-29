@@ -12,7 +12,9 @@ use turing::{
     palette::Theme,
     panel,
     partial::Painter,
-    picture, preferences, scene,
+    picture,
+    podman::{self, Podman},
+    preferences, scene,
     show::{self, Show},
     sprite::{self, Mood, Sprites},
     usage::{self, Folders, Reader, Usage, Watcher},
@@ -113,16 +115,26 @@ fn read_weather(theme: Theme) -> Weather {
     weather
 }
 
+/// One reading of the containers, only for the themes that show them.
+fn read_containers(theme: Theme) -> Podman {
+    if theme.shows_containers() {
+        podman::read()
+    } else {
+        Podman::default()
+    }
+}
+
 fn draw(
     stats: &metrics::Stats,
     usage: &Usage,
     weather: &Weather,
+    containers: &Podman,
     theme: Theme,
     sprites: Option<&Sprites>,
 ) -> Result<cairo::ImageSurface> {
     Ok(match sprites {
         Some(sprites) => scene::draw(stats, &sprites.frames(Mood::Calm)[0])?,
-        None => panel::draw_theme(stats, usage, weather, usage::now(), theme)?,
+        None => panel::draw_theme(stats, usage, weather, containers, usage::now(), theme)?,
     })
 }
 
@@ -143,7 +155,7 @@ fn preview(args: &[String]) -> Result<()> {
             _ => break,
         }
     }
-    let usage = "Use turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim | --image foto.jpg] [arquivo.png]";
+    let usage = "Use turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim|focas|quadro | --image foto.jpg] [arquivo.png]";
     let path = match rest {
         _ if theme.is_some() && image.is_some() => {
             return Err(format!("Escolha --image ou --theme, não os dois. {usage}").into());
@@ -163,6 +175,7 @@ fn preview(args: &[String]) -> Result<()> {
                 &metrics::sample(&mut cpu)?,
                 &read_usage(theme),
                 &read_weather(theme),
+                &read_containers(theme),
                 theme,
                 sprites.as_ref(),
             )?
@@ -285,6 +298,13 @@ fn monitor(settings: DisplayOptions, continuous: bool) -> Result<()> {
         Some(forecast) => forecast.set(chosen_city(settings.theme), true),
         None => weather = read_weather(settings.theme),
     }
+    let watched = (continuous && settings.theme.shows_containers())
+        .then(|| podman::Watcher::start(podman::ask));
+    let mut containers = Podman::default();
+    match &watched {
+        Some(watched) => watched.set(true),
+        None => containers = read_containers(settings.theme),
+    }
     let mut port = display::open(settings.brightness)?;
     let mut delay = match &settings.image {
         Some(image) => {
@@ -324,8 +344,18 @@ fn monitor(settings: DisplayOptions, continuous: bool) -> Result<()> {
                 if let Some(forecast) = &forecast {
                     weather = forecast.latest();
                 }
+                if let Some(watched) = &watched {
+                    containers = watched.latest();
+                }
                 let stats = metrics::sample(cpu)?;
-                let mut frame = draw(&stats, &usage, &weather, settings.theme, sprites.as_ref())?;
+                let mut frame = draw(
+                    &stats,
+                    &usage,
+                    &weather,
+                    &containers,
+                    settings.theme,
+                    sprites.as_ref(),
+                )?;
                 painter.update(&mut port, &mut frame)?;
             }
             (None, None) => unreachable!("o painel sempre tem leitura de CPU"),
@@ -397,11 +427,11 @@ fn run() -> Result<()> {
         "help" | "--help" | "-h" => println!(
             "turing gui                     Abre a janela do Turing
 turing detect                  Identifica a tela sem abrir a porta
-turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim | --image foto.jpg] [arquivo.png]
+turing preview [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim|focas|quadro | --image foto.jpg] [arquivo.png]
                                Cria uma prévia
-turing once [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim | --image foto.jpg] [--brightness N]
+turing once [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim|focas|quadro | --image foto.jpg] [--brightness N]
                                Envia um painel, ou só a imagem, com brilho de 0 a 100% (padrão 20%)
-turing run [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim] [--brightness N] [--interval S]
+turing run [--theme sistema|terminal|sprite|batman|ampulhetas|cupom|cassete|planta|estacao|linha|boletim|focas|quadro] [--brightness N] [--interval S]
                                Atualiza até Ctrl+C com brilho de 0 a 100% (padrão 20%)
                                Uma atualização a cada S segundos (inteiro positivo, padrão 1)
 turing off                     Desliga a tela
@@ -412,6 +442,7 @@ O tema sprite lê o personagem em ~/.config/turing/sprites. Com run, ele reage �
 e --interval vale só para os números.
 Os temas ampulhetas e cupom mostram os limites do Claude e do Codex, pelos registros deste PC:\num quanto resta, o outro quanto foi usado.
 Os temas estacao, linha e boletim mostram o tempo na cidade escolhida, consultado no Open-Meteo.
+Os temas focas e quadro mostram os contêineres do Podman deste usuário.
 A imagem (PNG ou JPG) ocupa a tela inteira, centralizada e cortada, sem métricas."
         ),
         "gui" => return launch_gui(),
@@ -463,6 +494,7 @@ fn terminal_frame_on_display() -> Result<()> {
         memory: "4.0 GiB".into(),
         cpu_temp: String::new(),
         gpu_temp: String::new(),
+        memory_total: 0,
     };
     for (command, args) in [
         ("once", "--theme terminal --brightness 15"),

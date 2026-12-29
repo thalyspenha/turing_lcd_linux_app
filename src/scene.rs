@@ -151,6 +151,7 @@ mod tests {
             memory: "12.0 GiB".into(),
             cpu_temp: "52°C".into(),
             gpu_temp: String::new(),
+            memory_total: 0,
         }
     }
 

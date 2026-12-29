@@ -423,6 +423,7 @@ mod tests {
             memory: "12.0 GiB".into(),
             cpu_temp: temp.into(),
             gpu_temp: String::new(),
+            memory_total: 0,
         };
         for theme in [
             Theme::System,
@@ -447,6 +448,7 @@ mod tests {
                     stats,
                     &Usage::default(),
                     &crate::weather::Weather::default(),
+                    &crate::podman::Podman::default(),
                     0,
                     theme,
                 )

@@ -315,7 +315,15 @@ mod tests {
         let weather = Weather { city, report };
         let stats = stats(clock, None, None, 0);
         let usage = Usage::default();
-        let mut frame = panel::draw_theme(&stats, &usage, &weather, now, Theme::Boletim).unwrap();
+        let mut frame = panel::draw_theme(
+            &stats,
+            &usage,
+            &weather,
+            &Default::default(),
+            now,
+            Theme::Boletim,
+        )
+        .unwrap();
         let data = frame.data().unwrap();
         let words = data.as_chunks::<4>().0.iter();
         words.map(|p| u32::from_ne_bytes(*p) & 0xffffff).collect()

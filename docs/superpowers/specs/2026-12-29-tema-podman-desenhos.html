@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tema do Podman para o LCD</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191715);--ink:light-dark(#161412,#f4f1ec);--soft:light-dark(#57514b,#b9b1a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Cantarell,"Noto Sans",sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:32px 16px 64px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}
+p{margin:0;max-width:62ch;color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 36px}
+button{font:700 16px Cantarell,sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:4px;background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid #2f6bff;outline-offset:3px}
+#g{display:flex;flex-wrap:wrap;gap:40px 36px}
+figure{margin:0;max-width:100%}
+canvas{display:block;max-width:calc(100% - 20px);height:auto;border:10px solid #0c0c0d;border-radius:12px;box-sizing:content-box}
+h2{font-size:22px;line-height:1.2;margin:14px 0 4px}
+figcaption p{font-size:15px}
+
+</style></head><body><main>
+<h1>Tema do Podman para o LCD</h1>
+<p>Cinco ideias no tamanho real da tela. Os contêineres são de exemplo. Troque a situação para ver como cada tema reage.</p>
+<nav id="n"></nav><div id="g"></div></main>
+<script>{
+const T=Math.PI*2,F='Cantarell,"Noto Sans",sans-serif',M='"Noto Sans Mono",monospace';
+// [nome, estado, CPU %, memória MB]; estados: ok, mal (healthcheck falhou), erro (saiu com erro), off (parado)
+const mk=(clock,more,l)=>({clock,more,l:l.map(([n,s,cpu,mem,code])=>({n,s,cpu,mem,code}))});
+const S={
+ 'Tudo certo':mk('09:10',0,[['postgres','ok',12,412],['nextcloud','ok',34,780],['redis','ok',2,48],['traefik','ok',4,96],['jellyfin','ok',61,1340],['grafana','ok',7,210]]),
+ 'Com problema':mk('14:20',3,[['nextcloud','erro',0,0,137],['jellyfin','mal',93,1890],['postgres','ok',28,455],['traefik','ok',6,98],['redis','ok',3,51],['backup-noturno','off',0,0]]),
+ 'Nada rodando':mk('21:40',0,[])};
+const tx=(c,s,x,y,z,col,al='left',f=F,w=700)=>{c.font=`${w} ${z}px ${f}`;c.textAlign=al;c.fillStyle=col;c.fillText(s,x,y)};
+const fit=(c,s,x,y,z,max,col,al='left',f=F,w=700)=>{do{c.font=`${w} ${z}px ${f}`;z-=.5}while(c.measureText(s).width>max&&z>10);tx(c,s,x,y,z+.5,col,al,f,w)};
+const box=(c,x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+const disc=(c,x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,T);c.fill()};
+const oval=(c,x,y,a,b,col,r=0)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,r,0,T);c.fill()};
+const arc=(c,x,y,r,a,b,col,w=2)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.arc(x,y,r,a,b);c.stroke()};
+const poly=(c,p,col)=>{c.fillStyle=col;c.beginPath();p.forEach(q=>c.lineTo(...q));c.closePath();c.fill()};
+const line=(c,p,col,w=2)=>{c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.beginPath();p.forEach(q=>c.lineTo(...q));c.stroke()};
+const grad=(c,y0,y1,a,b)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+const mb=m=>m>=1000?(m/1024).toFixed(1).replace('.',',')+' GB':m+' MB';
+const say=q=>q.s=='erro'?`Caiu (${q.code})`:q.s=='mal'?'Instável':q.s=='off'?'Parado':'Rodando';
+const live=q=>q.s=='ok'||q.s=='mal';
+const sum=d=>{const on=d.l.filter(live),k=s=>d.l.filter(q=>q.s==s).length;return{on:on.length+d.more,bad:k('erro')+k('mal'),off:k('off'),cpu:on.reduce((a,q)=>a+q.cpu,0)/8,mem:on.reduce((a,q)=>a+q.mem,0)}};
+const head=d=>{const t=sum(d);return d.l.length?`${t.on} rodando`:'Nada rodando'};
+const note=d=>{const t=sum(d);return t.bad?`${t.bad} com problema`:d.l.length?'Tudo certo':'Nenhum contêiner'};
+
+function porto(c,d){
+ const bad=sum(d).bad;box(c,0,0,480,320,bad?grad(c,0,280,'#e08a5a','#f7d9a8'):d.l.length?grad(c,0,280,'#5fb0dc','#d9eff5'):grad(c,0,280,'#1b2a52','#c4788a'));
+ const ink=d.l.length?'#14262f':'#fff';
+ tx(c,d.clock,16,46,38,ink);tx(c,head(d),464,32,22,ink,'right');tx(c,note(d)+(d.more?`, ${d.more} fora da tela`:''),464,56,16,ink,'right');
+ poly(c,[[0,250],[480,250],[446,306],[40,306]],'#20303c');box(c,0,250,480,7,'#b8402f');
+ box(c,0,290,480,30,'#17617f');for(let i=0;i<13;i++)oval(c,i*40,292,24,7,'#17617f');for(let i=0;i<12;i++)line(c,[[i*42+(i%2)*8,305+i%2*7],[i*42+20+(i%2)*8,305+i%2*7]],'#8fd0e2',2);
+ const C=['#2b6cb0','#2f8a5b','#c98a1b','#6d4fa3','#1c8a94','#b2557c'];
+ d.l.forEach((q,i)=>{const x=13+i%3*154,y=162-(i/3|0)*90,w=146,h=86;c.save();
+  if(q.s=='erro'){c.translate(x+w/2,y+h/2);c.rotate(-.06);c.translate(-x-w/2,-y-h/2)}
+  const col=q.s=='erro'?'#c22020':q.s=='off'?'#7d878c':q.s=='mal'?'#d96a00':C[i];
+  box(c,x,y,w,h,col,3);for(let k=8;k<w;k+=9)box(c,x+k,y+5,3,h-10,'#0000001c');box(c,x,y,w,4,'#ffffff44');box(c,x,y+h-4,w,4,'#00000044');
+  box(c,x+7,y+10,w-14,25,'#fff',2);fit(c,q.n,x+w/2,y+28,17,w-24,'#16222a','center');
+  if(live(q)){tx(c,`CPU ${q.cpu}%`,x+9,y+54,15,'#fff');tx(c,mb(q.mem),x+w-9,y+54,15,'#fff','right');box(c,x+9,y+63,w-18,11,'#00000055',2);box(c,x+9,y+63,(w-18)*q.cpu/100,11,'#fff',2)}
+  else tx(c,say(q),x+w/2,y+62,20,'#fff','center');c.restore()});
+ if(!d.l.length){line(c,[[300,0],[300,130]],'#fff',2);arc(c,300,140,10,-1.5,2.6,'#fff',4);tx(c,'Convés vazio',240,216,30,'#fff','center')}
+}
+function seal(c,x,y,z,s){
+ const g=s=='off'?'#8d9aa3':'#66757f',dk='#1b252b';
+ oval(c,x,y+22*z,31*z,24*z,g);disc(c,x,y,26*z,g);oval(c,x,y+10*z,18*z,12*z,'#d5dde0');oval(c,x,y+4*z,5*z,3.5*z,dk);
+ [-1,1].forEach(k=>{line(c,[[x+k*10*z,y+10*z],[x+k*29*z,y+6*z]],'#f4f7f8',1.3);line(c,[[x+k*10*z,y+13*z],[x+k*28*z,y+15*z]],'#f4f7f8',1.3);const X=x+k*11*z,Y=y-6*z;
+  if(s=='off')arc(c,X,Y,4*z,.3,Math.PI-.3,dk,2.5);else if(s=='erro'){line(c,[[X-4*z,Y-4*z],[X+4*z,Y+4*z]],dk,3);line(c,[[X+4*z,Y-4*z],[X-4*z,Y+4*z]],dk,3)}
+  else{disc(c,X,Y,4.5*z,dk);disc(c,X+1.5*z,Y-1.5*z,1.5*z,'#fff');if(s=='mal')line(c,[[X-k*5*z,Y-11*z],[X+k*5*z,Y-7*z]],dk,3)}});
+ if(s=='ok')arc(c,x,y+9*z,5*z,.3,Math.PI-.3,dk,2);else if(s=='mal'||s=='erro')arc(c,x,y+17*z,5*z,Math.PI+.4,-.4,dk,2);
+}
+function focas(c,d){
+ box(c,0,0,320,480,grad(c,62,480,'#2a9bb5','#0b4a68'));box(c,0,0,320,66,'#e9f4f6');poly(c,[[0,66],[0,74],[44,70],[90,78],[150,70],[210,77],[262,69],[320,75],[320,60],[0,60]],'#e9f4f6');
+ const bad=sum(d).bad;tx(c,d.clock,14,46,36,'#12313d');tx(c,head(d),306,29,20,'#12313d','right');tx(c,note(d),306,52,16,bad?'#b3171f':'#3c6370','right');
+ d.l.forEach((q,i)=>{const x=80+i%2*160,y=116+(i/2|0)*128,z=live(q)?.8+Math.min(.25,q.mem/7000):.85;
+  c.save();c.beginPath();c.rect(x-80,y-46,160,82);c.clip();seal(c,x,y,z,q.s);c.restore();
+  if(live(q)){const wa=q.s=='mal'?'#d97a12':'#1f86a3';c.fillStyle=wa;c.beginPath();c.moveTo(x-64,y+28);for(let k=-64;k<=64;k+=4)c.lineTo(x+k,y+24+Math.sin(k/9)*(1+q.cpu/20));c.quadraticCurveTo(x,y+60,x-64,y+28);c.fill()}
+  else box(c,x-60,y+22,120,18,q.s=='erro'?'#ef5a55':'#e9f4f6',8);
+  if(q.s=='off')tx(c,'z z',x+34,y-22,20,'#fff');if(q.s=='erro'||q.s=='mal'){disc(c,x+44,y-20,13,q.s=='erro'?'#d3222a':'#d97a12');tx(c,'!',x+44,y-13,20,'#fff','center')}
+  fit(c,q.n,x,y+59,18,148,'#fff','center');tx(c,live(q)?`${q.cpu}%   ${mb(q.mem)}`:say(q),x,y+77,15,q.s=='erro'?'#ffc9c6':'#d0ecf3','center')});
+ if(d.more)tx(c,`e mais ${d.more}`,160,474,14,'#fff','center');
+ if(!d.l.length){box(c,70,282,180,30,'#e9f4f6',14);c.save();c.beginPath();c.rect(0,140,320,146);c.clip();seal(c,160,230,1.9,'off');c.restore();tx(c,'z z z',222,176,28,'#fff');tx(c,'Nenhum contêiner',160,364,27,'#fff','center');tx(c,'Nada rodando no Podman',160,392,17,'#d0ecf3','center')}
+}
+function quadro(c,d){
+ box(c,0,0,320,480,'#cfd3cf');box(c,6,6,308,468,'#e6e8e3',8);[[16,16],[304,16],[16,464],[304,464]].forEach(([x,y])=>{disc(c,x,y,5,'#9aa09b');line(c,[[x-3,y-3],[x+3,y+3]],'#555',1.5)});
+ const t=sum(d),ink='#20262a';tx(c,d.clock,160,40,28,ink,'center');
+ [['CPU',t.cpu,Math.round(t.cpu)+'%',84],['Memória',t.mem/16384*100,mb(t.mem),236]].forEach(([n,v,s,x])=>{box(c,x-68,50,136,84,'#30363a',6);box(c,x-63,55,126,74,'#fbf8ea',3);
+  for(let k=0;k<=10;k++){const a=Math.PI*(1.17+k*.066);line(c,[[x+Math.cos(a)*50,118+Math.sin(a)*50],[x+Math.cos(a)*(k%5?45:41),118+Math.sin(a)*(k%5?45:41)]],k>8?'#c4262b':ink,2)}
+  const a=Math.PI*(1.17+Math.min(100,v)/100*.66);line(c,[[x,112],[x+Math.cos(a)*44,118+Math.sin(a)*44]],'#c4262b',2.5);tx(c,n,x-58,125,13,ink);tx(c,s,x+58,125,14,ink,'right')});
+ for(let i=0;i<6;i++){const q=d.l[i],y=142+i*47;box(c,14,y,292,43,'#30363a',4);
+  if(!q){box(c,20,y+5,280,33,'#3d454a',3);line(c,[[28,y+21],[292,y+21]],'#30363a',3);continue}
+  box(c,20,y+5,68,33,'#15191b',3);const on=live(q),tr=q.s=='erro';box(c,on?54:tr?38:23,y+8,31,27,on?'#f2f2ee':tr?'#f08a1d':'#9aa09b',3);for(let k=0;k<3;k++)box(c,(on?54:tr?38:23)+9+k*5,y+14,2,15,'#0005');
+  if(on)tx(c,'I',38,y+28,17,'#fff','center');else if(!tr)tx(c,'O',71,y+27,15,'#9aa09b','center');
+  disc(c,102,y+21,6,{ok:'#3ddc6d',mal:'#ffb21f',erro:'#ff3b30',off:'#586066'}[q.s]);
+  fit(c,q.n,116,y+27,17,on?108:tr?98:128,'#fff');
+  if(on){tx(c,q.cpu+'%',298,y+19,16,q.s=='mal'?'#ffb21f':'#fff','right');tx(c,mb(q.mem),298,y+36,14,'#b9c2c6','right')}else tx(c,say(q),298,y+27,15,tr?'#ff8078':'#b9c2c6','right')}
+ tx(c,head(d)+(d.more?` (+${d.more})`:''),28,453,18,ink);tx(c,t.bad?note(d):d.l.length?note(d):'Quadro livre',292,453,16,t.bad?'#b3171f':'#4d565b','right');
+}
+function plantao(c,d){
+ box(c,0,0,480,320,'#071013');box(c,0,0,480,42,'#16323a');tx(c,d.clock,14,31,27,'#fff');tx(c,head(d)+(d.more?`, ${d.more} fora da tela`:''),104,28,16,'#c9e2e6');
+ const bad=sum(d).bad;if(bad)box(c,322,6,150,30,'#d3222a',4);tx(c,note(d),bad?397:466,27,16,bad?'#fff':'#7fe0a0',bad?'center':'right');
+ const C=['#4be38a','#5fd0f5','#f2dc5a','#e79af0','#8fb4ff','#f0a878'];
+ for(let i=0;i<6;i++){const q=d.l[i],y=46+i*45.5;if(i)line(c,[[0,y],[480,y]],'#16323a',1);if(!q)continue;
+  const col=q.s=='erro'?'#ff4b43':q.s=='mal'?'#ffb21f':q.s=='off'?'#71848a':C[i],m=y+27;fit(c,q.n,14,y+29,18,122,col);
+  const p=[[146,m]];if(live(q)){const st=74-q.cpu*.52;for(let x=150;x<336-22;x+=st){const a=q.s=='mal'?[.6,1.2,.35][Math.round((x-150)/st)%3]:1;p.push([x+4,m],[x+7,m-4],[x+10,m],[x+12,m+4],[x+15,m-20*a],[x+19,m+11*a],[x+22,m])}p.push([336,m])}else p.push([336,m]);
+  if(q.s=='off')c.setLineDash([4,6]);line(c,p,col,2.2);c.setLineDash([]);
+  if(live(q)){tx(c,q.cpu+'%',400,y+33,25,col,'right');tx(c,mb(q.mem),468,y+31,15,'#c9e2e6','right')}else tx(c,say(q),468,y+32,19,col,'right')}
+ if(!d.l.length){box(c,0,43,480,277,'#071013');c.setLineDash([4,6]);line(c,[[20,180],[460,180]],'#71848a',2);c.setLineDash([]);tx(c,'Nenhum paciente',240,150,32,'#c9e2e6','center');tx(c,'Nenhum contêiner no Podman',240,216,18,'#8fa8ae','center')}
+}
+function lavanderia(c,d){
+ box(c,0,0,480,320,'#f3c7b8');for(let x=0;x<480;x+=40)for(let y=0;y<320;y+=40)box(c,x+1,y+1,38,38,(x+y)/40%2?'#f6d3c6':'#f2bfae');
+ box(c,0,0,480,48,'#23424a');tx(c,d.clock,14,35,30,'#fff');tx(c,head(d)+(d.more?`, ${d.more} fora da tela`:''),108,31,16,'#fff');const bad=sum(d).bad;tx(c,note(d),466,31,16,bad?'#ff9d8a':'#a8e6c4','right');
+ for(let i=0;i<6;i++){const q=d.l[i],x=10+i%3*156,y=56+(i/3|0)*132,s=q?q.s:'off';
+  box(c,x+3,y+3,148,124,'#0003',6);box(c,x,y,148,124,q?'#fbfbf8':'#e4e2dc',6);box(c,x,y,148,30,{ok:'#d5e6e6',mal:'#ffd080',erro:'#e5483d',off:'#cfd1cd'}[s],6);
+  if(q)fit(c,q.n,x+8,y+21,17,114,s=='erro'?'#fff':'#1d3137');disc(c,x+136,y+15,5,{ok:'#19a35b',mal:'#d96a00',erro:'#fff',off:'#8b9290'}[s]);
+  const X=x+46,Y=y+76;disc(c,X,Y,39,'#aeb8ba');disc(c,X,Y,32,'#2b3c42');
+  if(q&&live(q)){c.save();c.beginPath();c.arc(X,Y,32,0,T);c.clip();const top=Y+32-Math.min(56,14+q.mem/36);c.fillStyle=s=='mal'?'#e59a3a':'#58b8dc';c.beginPath();c.moveTo(X-32,Y+34);for(let k=-32;k<=32;k+=2)c.lineTo(X+k,top+Math.sin(k/6)*(1+q.cpu/18));c.lineTo(X+32,Y+34);c.fill();
+   ['#e8574a','#f5d04c','#fff'].forEach((k,j)=>{const a=j*T/3+i+q.cpu/20;oval(c,X+Math.cos(a)*15,Y+8+Math.sin(a)*13,10,6,k,a)});c.restore();
+   tx(c,q.cpu+'%',x+140,y+76,24,'#1d3137','right');fit(c,mb(q.mem),x+140,y+98,15,52,'#48626a','right')}
+  else if(q){if(s=='erro'){oval(c,X+8,y+122,52,8,'#58b8dc');line(c,[[X-12,Y-12],[X+12,Y+12]],'#ff6b5e',6);line(c,[[X+12,Y-12],[X-12,Y+12]],'#ff6b5e',6);tx(c,'Caiu',x+140,y+76,20,'#c02a20','right');tx(c,`erro ${q.code}`,x+140,y+97,14,'#c02a20','right')}else tx(c,'Parado',x+141,y+82,15,'#5e6b6d','right')}
+  arc(c,X,Y,26,3.5,4.4,'#ffffff88',3)}
+ if(!d.l.length){box(c,110,150,260,62,'#23424a',6);tx(c,'Máquinas livres',240,190,29,'#fff','center')}
+}
+const I=[[porto,480,320,'1. Porto','Cada contêiner é uma carga no navio, com a barra de CPU. O que caiu fica vermelho e torto. O céu muda quando há problema.'],
+ [focas,320,480,'2. Focas','As focas são o símbolo do Podman. Rodando, nadam. Paradas, dormem no gelo. Quanto mais CPU, mais agitada a água.'],
+ [quadro,320,480,'3. Quadro de luz','Um disjuntor por contêiner: ligado, desligado ou desarmado. Os ponteiros somam a CPU e a memória.'],
+ [plantao,480,320,'4. Plantão','Um monitor de hospital. Quanto mais CPU, mais rápido o pulso. O que caiu vira linha reta.'],
+ [lavanderia,480,320,'5. Lavanderia','Cada contêiner é uma máquina. A água sobe com a memória e se agita com a CPU. A que caiu vaza.']];
+const g=document.getElementById('g'),n=document.getElementById('n'),cs=I.map(([f,w,h,t,p])=>{const e=document.createElement('figure');e.style.width=w+20+'px';e.innerHTML=`<canvas width="${w*2}" height="${h*2}" style="width:${w}px" role="img" aria-label="${t}"></canvas><figcaption><h2>${t}</h2><p>${p}</p></figcaption>`;g.append(e);return e.firstChild});
+const show=k=>{I.forEach(([f],i)=>{const c=cs[i].getContext('2d');c.setTransform(2,0,0,2,0,0);f(c,S[k])});[...n.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent==k))};
+Object.keys(S).forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>show(k);n.append(b)});
+const ks=Object.keys(S),ini=ks[+location.hash.slice(1)]||ks[1];show(ini);document.fonts.ready.then(()=>show(ini));
+}</script></body></html>

@@ -316,3 +316,42 @@ fn preview_of_the_weather_themes_works_without_a_city() -> Result<(), Box<dyn st
     }
     Ok(())
 }
+
+/// A script takes the place of Podman, so this test does not depend on the containers of the PC.
+#[test]
+fn preview_of_focas_reads_the_containers() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir()?;
+    let bin = dir.path().join("bin");
+    fs::create_dir(&bin)?;
+    let script = bin.join("podman");
+    fs::write(
+        &script,
+        r#"#!/bin/sh
+case $1 in
+ps) echo '[{"Id":"a","Names":["db"],"State":"exited","Status":"Exited (3)","ExitCode":3}]' ;;
+inspect) echo "a false false" ;;
+*) exit 1 ;;
+esac
+"#,
+    )?;
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755))?;
+    let red = image::Rgb([0xef, 0x5a, 0x55]);
+    for (path, file, crashed) in [
+        (bin, "a.png", true),
+        (dir.path().join("vazia"), "b.png", false),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_turing"))
+            .current_dir(dir.path())
+            .env("PATH", path)
+            .args(["preview", "--theme", "focas", file])
+            .output()?;
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{stderr}");
+        let image = image::open(dir.path().join(file))?.to_rgb8();
+        assert_eq!(image.dimensions(), (320, 480));
+        let found = image.pixels().filter(|pixel| **pixel == red).count();
+        assert_eq!(found > 1000, crashed, "{file}: {found}");
+    }
+    Ok(())
+}

@@ -228,8 +228,17 @@ mod tests {
             memory: String::new(),
             cpu_temp: String::new(),
             gpu_temp: String::new(),
+            memory_total: 0,
         };
-        panel::draw_theme(&stats, usage, &Default::default(), now, Theme::Cupom).unwrap()
+        panel::draw_theme(
+            &stats,
+            usage,
+            &Default::default(),
+            &Default::default(),
+            now,
+            Theme::Cupom,
+        )
+        .unwrap()
     }
 
     fn pixels(clock: &str, usage: &Usage, now: i64) -> Vec<u32> {

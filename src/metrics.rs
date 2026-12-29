@@ -11,6 +11,8 @@ pub struct Stats {
     pub memory: String,
     pub cpu_temp: String,
     pub gpu_temp: String,
+    /// All the memory of the computer, in bytes.
+    pub memory_total: u64,
 }
 
 pub struct Cpu {
@@ -114,6 +116,7 @@ fn sample_with_hwmon(prev: &mut Cpu, hwmon: &Path) -> io::Result<Stats> {
         memory: format!("{:.1} GiB", used as f64 / 1048576.0),
         cpu_temp: temperature(sensor(hwmon, "k10temp").as_deref()),
         gpu_temp: temperature(gpu.as_deref()),
+        memory_total: total * 1024,
     })
 }
 
@@ -130,6 +133,7 @@ fn missing_amd_sensors() -> Result<(), Box<dyn std::error::Error>> {
     let hwmon = tempfile::tempdir()?;
     let stats = sample_with_hwmon(&mut Cpu::read()?, hwmon.path())?;
     assert_eq!(stats.gpu, None);
+    assert!(stats.memory_total > 1 << 26);
     assert!(stats.cpu_temp.is_empty());
     assert!(stats.gpu_temp.is_empty());
     Ok(())

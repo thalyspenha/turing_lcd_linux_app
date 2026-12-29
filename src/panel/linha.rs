@@ -259,7 +259,15 @@ mod tests {
     fn image_at(clock: &str, weather: &Weather, now: i64) -> Vec<u32> {
         let stats = stats(clock, None, None, 0);
         let usage = Usage::default();
-        let mut frame = panel::draw_theme(&stats, &usage, weather, now, Theme::Linha).unwrap();
+        let mut frame = panel::draw_theme(
+            &stats,
+            &usage,
+            weather,
+            &Default::default(),
+            now,
+            Theme::Linha,
+        )
+        .unwrap();
         let data = frame.data().unwrap();
         let words = data.as_chunks::<4>().0.iter();
         words.map(|p| u32::from_ne_bytes(*p) & 0xffffff).collect()
