@@ -342,6 +342,8 @@ impl Preview {
             let mut pending = false;
             let mut last_frame = Instant::now();
             let mut next_frame = last_frame;
+            // Something new must reach the LCD at once, so a change of the pause does not hold it.
+            let mut urgent = true;
             let report = |state| {
                 let _ = notify.send(state);
                 ctx.request();
@@ -391,7 +393,7 @@ impl Preview {
                         interval = Duration::from_secs(seconds);
                         if let Some(show) = &mut show {
                             show.set_interval(interval);
-                        } else if !showing && next_frame > Instant::now() {
+                        } else if !showing && !urgent {
                             next_frame = pace::next_update(last_frame, interval);
                         }
                         continue;
@@ -423,6 +425,7 @@ impl Preview {
                         // Show the new theme on the LCD right after any pending frame.
                         if !showing {
                             next_frame = Instant::now();
+                            urgent = true;
                         }
                         continue;
                     }
@@ -466,6 +469,7 @@ impl Preview {
                             // Commands already queued are read before the next frame starts.
                             if changed {
                                 next_frame = Instant::now();
+                                urgent = true;
                             }
                             continue;
                         }
@@ -559,6 +563,7 @@ impl Preview {
                     })
                 });
                 last_frame = started;
+                urgent = false;
                 next_frame = if showing {
                     Instant::now() + SAMPLE_INTERVAL
                 } else {
@@ -1308,7 +1313,9 @@ pub(crate) mod tests {
         preview.transmission = preview.events.recv_timeout(Duration::from_secs(3)).unwrap();
         let mut header = [0; 34];
         master.read_exact(&mut header).unwrap();
-        // The sender is blocked on the first bitmap while the pause changes.
+        // The sender is blocked on the first bitmap while the pause changes. By then the next
+        // update is already late, and even so the new pause must hold it.
+        thread::sleep(Duration::from_millis(1200));
         preview.set_interval(3600);
         let mut pixels = vec![0; 320 * 480 * 2];
         master.read_exact(&mut pixels).unwrap();
@@ -1352,6 +1359,8 @@ pub(crate) mod tests {
         // The sender is blocked on the first bitmap while the theme changes.
         preview.set_theme(Theme::Terminal);
         preview.set_theme(Theme::Terminal);
+        // Nor does a pause changed right after the theme hold it.
+        preview.set_interval(1800);
         let mut pixels = vec![0; 320 * 480 * 2];
         master.read_exact(&mut pixels).unwrap();
         let terminal = rgb565(Palette::TERMINAL.background);
@@ -1360,15 +1369,12 @@ pub(crate) mod tests {
             terminal,
             "o primeiro quadro mudou de tema no meio"
         );
-        let mut frame = [0; 6];
-        master.read_exact(&mut frame).unwrap();
-        assert_eq!(frame, [0, 0, 4, 253, 223, 197]);
+        read_header(&mut master);
         master.read_exact(&mut pixels).unwrap();
         assert_eq!(pixels[..2], terminal);
         assert_eq!(pixels[pixels.len() - 2..], terminal);
         preview.set_theme(Theme::Batman);
-        master.read_exact(&mut frame).unwrap();
-        assert_eq!(frame, [0, 0, 4, 253, 223, 197]);
+        read_header(&mut master);
         master.read_exact(&mut pixels).unwrap();
         // A clockwise rotation puts the right edge of the dashboard at the bottom.
         let dark = rgb565(Theme::Batman.palette().background);
@@ -1381,8 +1387,7 @@ pub(crate) mod tests {
         );
         assert_ne!(pixels[..2], dark);
         preview.set_theme(Theme::Terminal);
-        master.read_exact(&mut frame).unwrap();
-        assert_eq!(frame, [0, 0, 4, 253, 223, 197]);
+        read_header(&mut master);
         master.read_exact(&mut pixels).unwrap();
         assert_eq!(pixels[..2], terminal);
         preview.toggle();
@@ -1407,12 +1412,24 @@ pub(crate) mod tests {
             u32::from_be_bytes([0, r, g, b]),
             Palette::TERMINAL.background
         );
-        // Only the colors differ: both images come from the same metrics sample.
-        let mask = |image: &ColorImage| {
-            let bg = image.pixels()[0];
-            image.pixels().iter().map(|p| *p == bg).collect::<Vec<_>>()
+        // Only the colors differ: both images come from the same metrics sample. The faint edges
+        // of the letters can round to the background in one theme and to a neighbor in the other.
+        let letters = |image: &ColorImage| {
+            let bg = background(image);
+            let far = |p: &Color32| {
+                let pairs = p.to_array().into_iter().zip(bg);
+                pairs.map(|(a, b)| a.abs_diff(b)).max().unwrap()
+            };
+            image.pixels().iter().map(far).collect::<Vec<_>>()
         };
-        assert_eq!(mask(&images[0]), mask(&images[1]));
+        for (index, pair) in letters(&images[0])
+            .into_iter()
+            .zip(letters(&images[1]))
+            .enumerate()
+        {
+            let same = (pair.0 == 0) == (pair.1 == 0) || pair.0.max(pair.1) <= 3;
+            assert!(same, "{}, {}: {pair:?}", index % 320, index / 320);
+        }
         let started = Instant::now();
         while preview.thumbnails.is_empty() {
             assert!(started.elapsed() < Duration::from_secs(3));
