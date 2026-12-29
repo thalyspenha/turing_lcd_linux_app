@@ -200,6 +200,17 @@ pub fn show_window(
         visuals.widgets.inactive.bg_fill = text.gamma_multiply(0.35);
         visuals.widgets.hovered.bg_fill = text.gamma_multiply(0.6);
         visuals.widgets.active.bg_fill = text.gamma_multiply(0.6);
+        let needs_city = *tab == Tab::Themes
+            && settings.theme.shows_weather()
+            && !settings.show_image
+            && settings.city.is_none();
+        if needs_city {
+            let size = vec2(ui.available_width(), 28.);
+            if outlined_button(&mut ui, size, "Escolha a cidade em Ajustes").clicked() {
+                *tab = Tab::Adjustments;
+            }
+        }
+        let height = ui.available_height();
         egui::ScrollArea::vertical()
             .id_salt(tab.name())
             .auto_shrink(false)
@@ -207,17 +218,15 @@ pub fn show_window(
                 ui.set_style(style);
                 match tab {
                     Tab::Themes => {
-                        let top = ui.cursor().top();
-                        if settings.theme.shows_weather() && !settings.show_image {
-                            clicks.search_city = city(ui, settings, search);
-                        }
-                        let used = ui.cursor().top() - top;
-                        themes(ui, body.height() - used, screen, settings);
+                        let reveal = appeared(ui, needs_city);
+                        themes(ui, height, reveal, screen, settings);
                     }
                     Tab::Picture => {
                         clicks.choose_image = picture(ui, body.height(), screen, settings);
                     }
-                    Tab::Adjustments => adjustments(ui, screen, settings),
+                    Tab::Adjustments => {
+                        clicks.search_city = adjustments(ui, screen, settings, search);
+                    }
                 }
             });
     });
@@ -566,6 +575,9 @@ fn card(ui: &Ui, area: Rect, response: &Response, selected: bool) {
     }
 }
 
+/// The height of the miniatures.
+const MINIATURE: f32 = 120.;
+
 fn description(theme: Theme) -> &'static str {
     match theme {
         Theme::System => "Relógio e métricas no visual padrão.",
@@ -594,15 +606,31 @@ fn city(ui: &mut Ui, settings: &mut Settings, search: &mut CitySearch) -> bool {
             Some(city) => place(city),
             None => "Escolha a cidade".into(),
         };
-        let row = |ui: &mut Ui, words: &str| {
-            let words = elided(ui, words, 14., text, vec2(width, 17.));
-            let (area, response) = ui.allocate_exact_size(vec2(width, 18.), Sense::hover());
-            ui.painter().galley(area.min, words, text);
-            response
-        };
-        row(ui, &chosen).on_hover_text(&chosen);
         const BUTTON: f32 = 84.;
         let gap = ui.spacing().item_spacing.x;
+        if settings.city.is_some() {
+            // The city chosen before, and the search only for who wants another one.
+            ui.horizontal(|ui| {
+                let words = elided(ui, &chosen, 14., text, vec2(width - BUTTON - gap, 17.));
+                let place = vec2(width - BUTTON - gap, 26.);
+                let (area, response) = ui.allocate_exact_size(place, Sense::hover());
+                ui.painter().galley(area.min + vec2(0., 4.), words, text);
+                response.on_hover_text(&chosen);
+                let label = if search.open { "Cancelar" } else { "Trocar" };
+                if outlined_button(ui, vec2(BUTTON, 26.), label).clicked() {
+                    search.open = !search.open;
+                    search.results = None;
+                    search.text.clear();
+                }
+            });
+            if !search.open {
+                return;
+            }
+        } else {
+            let words = elided(ui, &chosen, 14., text, vec2(width, 17.));
+            let (area, _) = ui.allocate_exact_size(vec2(width, 18.), Sense::hover());
+            ui.painter().galley(area.min, words, text);
+        }
         // A narrow column has no room for the button beside the name.
         let (layout, field, button) = if width < 210. {
             let whole = vec2(width, 26.);
@@ -674,10 +702,10 @@ fn city(ui: &mut Ui, settings: &mut Settings, search: &mut CitySearch) -> bool {
             settings.city = Some(city);
             search.results = None;
             search.text.clear();
+            search.open = false;
         }
-        note(ui, "Dados: Open-Meteo.com");
     });
-    ui.add_space(4.);
+    note(ui, "Usada nos temas de tempo. Dados: Open-Meteo.com");
     ask
 }
 
@@ -688,11 +716,33 @@ fn place(city: &City) -> String {
     }
 }
 
-/// One card per theme, as large as the tab allows.
-fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
+/// Whether the list of themes was not on screen in the last frame, or the reminder of the
+/// city has just come or gone. Then the theme in use must be brought into sight.
+fn appeared(ui: &Ui, needs_city: bool) -> bool {
+    let (id, frame) = (
+        egui::Id::unique("lista de temas"),
+        ui.ctx().cumulative_frame_nr(),
+    );
+    ui.data_mut(|data| {
+        let last = data.get_temp::<(u64, bool)>(id);
+        data.insert_temp(id, (frame, needs_city));
+        last.is_none_or(|(last, asked)| last + 1 < frame || asked != needs_city)
+    })
+}
+
+/// Scrolls just enough for `area` to be in sight.
+fn show_now(ui: &Ui, area: Rect) {
+    ui.scroll_to_rect_animation(area, None, egui::style::ScrollAnimation::none());
+}
+
+/// One card per theme, always of the same height, however many there are. The tab scrolls.
+/// `height` is the part of the list in sight. `reveal` scrolls to the theme in use.
+fn themes(ui: &mut Ui, height: f32, reveal: bool, screen: &Screen, settings: &mut Settings) {
     const GAP: f32 = 8.;
     const PAD: f32 = 8.;
     const NAME: f32 = 20.;
+    /// The narrowest card with the description below the name.
+    const CARD: f32 = 120.;
     let (text, muted) = (ui.visuals().text_color(), muted(ui));
     let width = ui.available_width();
     let painter = ui.painter().clone();
@@ -700,56 +750,23 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
         let font = FontId::proportional(13.);
         painter.layout(description(theme).into(), font, muted, width)
     };
-    // Whether it is a list, the columns, the size of a card and the height of its miniature.
-    let arrange = |short: bool, smallest: f32, pad: f32| {
-        let count = Theme::ALL.len();
-        if !short && width < 340. {
-            let rows = count as f32;
-            let room = (height - GAP * (rows - 1.)) / rows - pad * 2.;
-            let thumb = room.clamp(40., 120.);
-            return (true, 1, vec2(width, thumb + pad * 2.), thumb);
-        }
-        let measure = |columns: usize| {
-            let rows = count.div_ceil(columns) as f32;
-            let columns = columns as f32;
-            let cell = ((width - GAP * (columns - 1.)) / columns).min(260.);
-            let words = Theme::ALL.map(|theme| describe(theme, cell - pad * 2.).size().y);
-            let words = if short {
-                0.
-            } else {
-                words.into_iter().fold(0., f32::max) + 2.
-            };
-            let label = NAME + 6. + words;
-            let room = (height - GAP * (rows - 1.)) / rows - pad * 2. - label;
-            let thumb = room.clamp(smallest, 320.).min((cell - pad * 2.) * 1.5);
-            (vec2(cell, thumb + label + pad * 2.), thumb)
-        };
-        // The number of columns that gives the largest miniatures without squeezing the words.
-        let least = if short { 80. } else { 150. };
-        let mut best = (2, measure(2));
-        for columns in 3..=count {
-            let (cell, thumb) = measure(columns);
-            if cell.x >= least && thumb > best.1.1 {
-                best = (columns, (cell, thumb));
-            }
-        }
-        (false, best.0, best.1.0, best.1.1)
+    // A narrow tab has one theme per row, with the words beside the miniature.
+    let list = width < 340.;
+    let columns = if list {
+        1
+    } else {
+        ((width + GAP) / (CARD + GAP)) as usize
     };
-    let fits = |(_, columns, cell, _): (bool, usize, Vec2, f32)| {
-        let rows = Theme::ALL.len().div_ceil(columns) as f32;
-        cell.y * rows + GAP * (rows - 1.) <= height
+    let cell = (width - GAP * (columns as f32 - 1.)) / columns as f32;
+    // Only a very low window has smaller ones, so that a whole miniature is in sight.
+    let thumb = (height - PAD * 2.).clamp(40., MINIATURE);
+    let below = if list {
+        0.
+    } else {
+        let words = Theme::ALL.map(|theme| describe(theme, cell - PAD * 2.).size().y);
+        6. + NAME + words.into_iter().fold(0., f32::max) + 2.
     };
-    // Without room for the descriptions only the names stay, so every theme is in sight.
-    let short = height < 300. || !fits(arrange(false, 40., PAD));
-    let name_font = FontId::proportional(if short { 13. } else { 15. });
-    // Small miniatures, and then thin margins, are better than a theme out of sight.
-    let tight = [(40., PAD), (28., PAD), (28., PAD / 2.)];
-    let (smallest, pad) = tight
-        .into_iter()
-        .find(|(smallest, pad)| fits(arrange(short, *smallest, *pad)))
-        .filter(|_| short)
-        .unwrap_or(tight[0]);
-    let (list, columns, cell, thumb) = arrange(short, smallest, pad);
+    let cell = vec2(cell, thumb + below + PAD * 2.);
     let rows = Theme::ALL.len().div_ceil(columns) as f32;
     let (area, _) = ui.allocate_exact_size(
         vec2(width, cell.y * rows + GAP * (rows - 1.)),
@@ -758,19 +775,19 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
     for (index, theme) in Theme::ALL.into_iter().enumerate() {
         let place = vec2((index % columns) as f32, (index / columns) as f32);
         let area = Rect::from_min_size(area.min + place * (cell + Vec2::splat(GAP)), cell);
-        let inner = area.shrink(pad);
-        let mut response = ui
+        let inner = area.shrink(PAD);
+        let response = ui
             .interact(area, ui.scope_id().with(theme.name()), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
-        if short {
-            response = response.on_hover_text(description(theme));
-        }
         if response.clicked() {
             settings.theme = theme;
             settings.show_image = false;
         }
         let selected = settings.theme == theme && !settings.show_image;
         card(ui, area, &response, selected);
+        if selected && reveal {
+            show_now(ui, area);
+        }
         let slot = vec2(if list { thumb / 1.5 } else { inner.width() }, thumb);
         let slot = Rect::from_min_size(inner.min, slot);
         match screen.miniature(theme) {
@@ -781,9 +798,9 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
                     .rect_filled(empty, 3., text.gamma_multiply(0.06));
             }
         }
-        let name = ui
-            .painter()
-            .layout_no_wrap(theme.name().into(), name_font.clone(), text);
+        let name =
+            ui.painter()
+                .layout_no_wrap(theme.name().into(), FontId::proportional(15.), text);
         if list {
             let left = slot.right() + 12.;
             let words = describe(theme, inner.right() - left);
@@ -793,10 +810,8 @@ fn themes(ui: &mut Ui, height: f32, screen: &Screen, settings: &mut Settings) {
         } else {
             let pos = slot.left_bottom() + vec2(0., 6.);
             ui.painter().galley(pos, name, text);
-            if !short {
-                let words = describe(theme, inner.width());
-                ui.painter().galley(pos + vec2(0., NAME), words, muted);
-            }
+            let words = describe(theme, inner.width());
+            ui.painter().galley(pos + vec2(0., NAME), words, muted);
         }
     }
 }
@@ -937,7 +952,13 @@ fn field_label(ui: &mut Ui, label: &str) {
     );
 }
 
-fn adjustments(ui: &mut Ui, screen: &Screen, settings: &mut Settings) {
+/// Returns whether the name written for the city should be searched.
+fn adjustments(
+    ui: &mut Ui,
+    screen: &Screen,
+    settings: &mut Settings,
+    search: &mut CitySearch,
+) -> bool {
     ui.set_max_width(ui.available_width().min(460.));
     ui.spacing_mut().item_spacing.y = 4.;
     ui.horizontal(|ui| {
@@ -986,6 +1007,9 @@ fn adjustments(ui: &mut Ui, screen: &Screen, settings: &mut Settings) {
             &format!("Segundos entre as atualizações do LCD, de 1 a {limit}."),
         );
     }
+    ui.add_space(12.);
+    field_label(ui, "Cidade");
+    let ask = city(ui, settings, search);
     ui.add_space(8.);
     ui.separator();
     ui.add_space(4.);
@@ -1012,6 +1036,7 @@ fn adjustments(ui: &mut Ui, screen: &Screen, settings: &mut Settings) {
             "3,5 polegadas, 320 × 480, em pé"
         },
     );
+    ask
 }
 
 #[cfg(test)]
@@ -1151,15 +1176,15 @@ mod tests {
         fn reach(&mut self, find: impl Fn(&egui::FullOutput) -> Option<Rect>) -> Rect {
             let mut output = self.look();
             let tab = text_rect(&output, "Temas").unwrap();
-            for step in 0..60 {
+            for step in 0..480 {
                 if let Some(rect) = find(&output) {
                     return rect;
                 }
                 output = self.draw(vec![
-                    Event::PointerMoved(tab.center_bottom() + vec2(0., 50.)),
+                    Event::PointerMoved(tab.center_bottom() + vec2(0., 100.)),
                     Event::MouseWheel {
                         unit: egui::MouseWheelUnit::Point,
-                        delta: vec2(0., if step < 30 { -20. } else { 20. }),
+                        delta: vec2(0., if step < 240 { -10. } else { 10. }),
                         modifiers: egui::Modifiers::NONE,
                         phase: egui::TouchPhase::Move,
                         source: egui::MouseWheelSource::Wheel,
@@ -1655,8 +1680,6 @@ mod tests {
                     };
                     let ratio = if theme.landscape() { 1.5 } else { 2. / 3. };
                     let thumb = window.reach(|output| whole(output, id, ratio));
-                    let least = if theme.landscape() { 20. } else { 28. };
-                    assert!(thumb.height() >= least, "{size:?} {thumb:?}");
                     window.click(thumb.center());
                     assert_eq!(window.clicks, Clicks::default());
                     let expected = Settings {
@@ -1686,20 +1709,49 @@ mod tests {
         }
     }
 
-    /// Only a window at its minimum width or height has to scroll to show every theme.
+    /// More themes make the tab longer, never the miniatures smaller.
     #[test]
-    fn themes_need_no_scrolling_at_common_sizes() {
-        for size in SIZES
-            .into_iter()
-            .filter(|size| size.x > MINIMUM.x && size.y > MINIMUM.y)
-        {
+    fn miniatures_and_descriptions_keep_their_size() {
+        for size in SIZES.into_iter().filter(|size| size.y >= 480.) {
             let mut window = Window::new(size, Tab::Themes);
-            let output = window.look();
+            let id = window.thumbnails[0].id();
+            let first = window.reach(|output| whole(output, id, 2. / 3.));
+            assert!(
+                (first.height() - MINIATURE).abs() < 0.5,
+                "{size:?} {first:?}"
+            );
             for theme in Theme::ALL {
-                let name = text_rect(&output, theme.name());
-                assert!(name.is_some_and(|r| r.height() > 8.), "{size:?} {theme:?}");
+                window.reach(|output| text_rect(output, description(theme)));
             }
-            assert_eq!(meshes(&output).len(), Theme::ALL.len() + 1, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn opening_the_tab_shows_the_theme_in_use() {
+        for size in SIZES {
+            let mut window = Window::new(size, Tab::Themes);
+            window.settings.theme = Theme::Quadro;
+            let id = window.thumbnails.last().unwrap().id();
+            let shown = |output: &egui::FullOutput| whole(output, id, 2. / 3.).is_some();
+            // The scroll asked for in one frame is seen after the next.
+            window.look();
+            assert!(shown(&window.look()), "{size:?}");
+            // The user can go elsewhere, and choosing a theme does not move the list.
+            let first = window.thumbnails[0].id();
+            window.reach(|output| whole(output, first, 2. / 3.));
+            // The wheel takes a few frames to stop.
+            (0..10).for_each(|_| drop(window.look()));
+            let place = whole(&window.look(), first, 2. / 3.).unwrap();
+            let output = window.click(place.center());
+            assert_eq!(window.settings.theme, Theme::System);
+            assert_eq!(whole(&output, first, 2. / 3.), Some(place), "{size:?}");
+            window.tab = Tab::Adjustments;
+            window.settings.theme = Theme::Quadro;
+            window.look();
+            window.tab = Tab::Themes;
+            // The scroll asked for in one frame is seen after the next.
+            window.look();
+            assert!(shown(&window.look()), "{size:?}");
         }
     }
 
@@ -1806,37 +1858,59 @@ mod tests {
     }
 
     fn weather_window(size: Vec2) -> Window {
-        let mut window = Window::new(size, Tab::Themes);
-        window.settings.theme = Theme::Estacao;
-        window
+        Window::new(size, Tab::Adjustments)
     }
 
     #[test]
-    fn city_field_appears_only_for_weather_themes() {
+    fn chosen_city_stays_and_the_field_opens_only_to_change_it() {
         for size in SIZES {
             let mut window = weather_window(size);
-            let output = window.look();
-            assert!(text_rect(&output, "Buscar").is_some(), "{size:?}");
-            assert!(says(&output, "Escolha a cidade"), "{size:?}");
-            check_layout(&window, &output);
+            window.reach(|output| text_rect(output, "Buscar").filter(|r| r.height() > 8.));
             window.settings.city = Some(cities()[0].clone());
-            let output = window.look();
-            assert!(says(&output, "Springfield, Ilinóis"), "{size:?}");
-            assert!(says(&output, "Open-Meteo.com"), "{size:?}");
-            check_layout(&window, &output);
+            for theme in [Theme::System, Theme::Estacao] {
+                window.settings.theme = theme;
+                window.reach(|output| says(output, "Springfield").then_some(Rect::ZERO));
+                // Without the pointer there is no tooltip over the rest.
+                window.draw(vec![Event::PointerGone]);
+                let output = window.look();
+                assert!(text_rect(&output, "Buscar").is_none(), "{size:?}");
+                check_layout(&window, &output);
+            }
+            for (label, open) in [("Trocar", true), ("Cancelar", false), ("Trocar", true)] {
+                window.search.text = "resto".into();
+                let place =
+                    window.reach(|output| text_rect(output, label).filter(|r| r.height() > 8.));
+                window.click(place.center());
+                assert!(window.search.open == open && window.search.text.is_empty());
+                assert_eq!(window.settings.city, Some(cities()[0].clone()));
+            }
+            window.reach(|output| text_rect(output, "Buscar").filter(|r| r.height() > 8.));
             let (_release, blocked) = std::sync::mpsc::channel::<()>();
             window.search.ask(&window.ctx, move |_| {
                 let _ = blocked.recv();
                 Ok(vec![])
             });
+            window.reach(|output| text_rect(output, "Buscando…"));
+            window.draw(vec![Event::PointerGone]);
             let output = window.look();
-            assert!(text_rect(&output, "Buscando…").is_some(), "{size:?}");
             check_layout(&window, &output);
-            window.settings.show_image = true;
-            assert!(text_rect(&window.look(), "Buscar").is_none());
-            window.settings.show_image = false;
-            window.settings.theme = Theme::Terminal;
-            assert!(text_rect(&window.look(), "Buscar").is_none());
+        }
+    }
+
+    #[test]
+    fn weather_themes_without_a_city_lead_to_the_adjustments() {
+        const HINT: &str = "Escolha a cidade em Ajustes";
+        for size in SIZES {
+            let mut window = Window::new(size, Tab::Themes);
+            assert!(text_rect(&window.look(), HINT).is_none());
+            window.settings.theme = Theme::Boletim;
+            let output = window.look();
+            check_layout(&window, &output);
+            window.click_text(HINT);
+            assert_eq!(window.tab, Tab::Adjustments, "{size:?}");
+            window.tab = Tab::Themes;
+            window.settings.city = Some(cities()[0].clone());
+            assert!(text_rect(&window.look(), HINT).is_none());
         }
     }
 
@@ -1844,15 +1918,18 @@ mod tests {
     fn city_is_searched_by_the_button_and_by_enter() {
         for size in SIZES {
             let mut window = weather_window(size);
-            window.click_text("Buscar");
+            let reach = |window: &mut Window, label: &str| {
+                let place = window.reach(|o| text_rect(o, label).filter(|r| r.height() > 8.));
+                window.click(place.center());
+            };
+            reach(&mut window, "Buscar");
             assert!(!window.clicks.search_city, "campo vazio");
-            let field = text_rect(&window.look(), "Nome da cidade").unwrap();
-            window.click(field.center());
+            reach(&mut window, "Nome da cidade");
             window.draw(vec![Event::Text("Springfield".into())]);
             assert_eq!(window.search.text, "Springfield");
             window.draw(vec![key(egui::Key::Enter)]);
             assert!(window.clicks.search_city, "{size:?} Enter");
-            window.click_text("Buscar");
+            reach(&mut window, "Buscar");
             assert!(window.clicks.search_city, "{size:?} botão");
         }
     }
@@ -1885,8 +1962,8 @@ mod tests {
             ] {
                 let mut window = weather_window(size);
                 window.search.results = Some(results.map_err(Into::into));
+                window.reach(|output| says(output, message).then_some(Rect::ZERO));
                 let output = window.look();
-                assert!(says(&output, message), "{size:?} {message}");
                 check_layout(&window, &output);
             }
         }

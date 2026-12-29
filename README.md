@@ -84,7 +84,7 @@ Se a porta estiver ocupada, a prévia continua funcionando. Passe o mouse sobre 
 
 ### Tema do painel
 
-A aba **Temas** mostra um cartão para cada tema: **Sistema**, **Terminal**, **Sprite**, **Batman**, **Ampulhetas**, **Cupom**, **Cassete**, **Planta**, **Estação**, **Linha do dia**, **Boletim**, **Focas** e **Quadro de luz**. As miniaturas usam a mesma leitura de métricas. Clique em um cartão para escolher o tema. O escolhido fica contornado pela cor de destaque. Quando não há espaço para tudo, as descrições só aparecem ao passar o mouse.
+A aba **Temas** mostra um cartão para cada tema: **Sistema**, **Terminal**, **Sprite**, **Batman**, **Ampulhetas**, **Cupom**, **Cassete**, **Planta**, **Estação**, **Linha do dia**, **Boletim**, **Focas** e **Quadro de luz**. As miniaturas usam a mesma leitura de métricas. Clique em um cartão para escolher o tema. O escolhido fica contornado pela cor de destaque. As miniaturas têm sempre o mesmo tamanho, e a lista rola quando não cabe na janela. Ela abre no tema em uso.
 
 O tema **Sprite** mostra um personagem numa clareira da selva, que fica parado, anda ou se enfurece conforme a CPU. CPU, GPU e RAM ficam no solo, cada uma com dez bananas, e cada banana vale 10%. As cores são próprias do tema. A prévia também anima, mesmo sem USB. Nesse tema, **Pausa** vale só para os números. Se os desenhos faltarem, a janela avisa e mantém o tema anterior. Veja [como trocar o personagem](#trocar-o-personagem-do-sprite).
 
@@ -106,7 +106,7 @@ O tema **Focas** usa a tela em pé e mostra os contêineres do Podman. Cada um �
 
 O tema **Quadro de luz** mostra os mesmos contêineres como disjuntores: ligado, desligado quando está parado e desarmado quando caiu. A luz amarela avisa que o healthcheck falhou. Os dois ponteiros somam a CPU e a memória de todos os contêineres, inclusive os que não couberam nos seis lugares, e a escala vai até o total do computador.
 
-Para escolher a cidade, selecione Estação, Linha do dia ou Boletim, escreva o nome no campo que aparece no alto da aba **Temas** e clique em **Buscar**. A lista mostra o estado e o país, para separar cidades de mesmo nome. A escolha fica salva e vale também para `turing preview`, `once` e `run`. O tempo é consultado a cada 15 minutos, só com um tema de tempo em exibição ou com a janela aberta. A última leitura fica em `~/.local/state/turing/weather.json`.
+Para escolher a cidade, abra a aba **Ajustes**, escreva o nome no campo **Cidade** e clique em **Buscar**. Depois da escolha, o campo dá lugar ao nome da cidade e ao botão **Trocar**. Sem cidade, a aba **Temas** mostra um aviso que leva até lá quando um tema de tempo está escolhido. A lista mostra o estado e o país, para separar cidades de mesmo nome. A escolha fica salva e vale também para `turing preview`, `once` e `run`. O tempo é consultado a cada 15 minutos, só com um tema de tempo em exibição ou com a janela aberta. A última leitura fica em `~/.local/state/turing/weather.json`.
 
 O tema **Ampulhetas** mostra quanto resta dos limites do Claude e do Codex. A areia de cima é o que resta das 5 horas, e a lua, o que resta da semana. Com 10% ou menos, a cor muda para vermelho. Embaixo ficam os tokens de hoje: entrada, saída e gravação de cache, sem a releitura de cache. Os dados vêm dos registros que os dois programas guardam neste PC, sem internet nem senha, e são conferidos a cada 10 segundos. Os limites só mudam quando você usa o programa aqui. Se a última leitura tiver mais de uma hora, aparece o horário dela, como `lido 14:10`. Sem dados, aparece `--`.
 

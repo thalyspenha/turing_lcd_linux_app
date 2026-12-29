@@ -11,6 +11,8 @@ type Answer = Result<Vec<City>, String>;
 
 #[derive(Default)]
 pub struct CitySearch {
+    /// Whether the field is shown in place of the city already chosen.
+    pub open: bool,
     /// What is written in the field.
     pub text: String,
     /// The last answer, until a city is chosen or another search starts.
